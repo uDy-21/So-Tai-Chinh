@@ -1,7 +1,7 @@
 import { ModuleFrame } from './ModuleFrame';
 import type { ModuleContext } from './types';
 
-export const CHI_TIEU_URL = '/assets/aistudio/so-chi-tieu_6805a377.html';
+export const CHI_TIEU_URL = `${import.meta.env.BASE_URL}assets/aistudio/so-chi-tieu_6805a377.html`;
 
 interface SoChiTieuModuleProps extends ModuleContext {
   reloadKey: number;
