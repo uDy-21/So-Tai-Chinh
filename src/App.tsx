@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun, Wallet } from 'lucide-react';
+import { AccountControls } from './components/AccountControls';
+import { ChangePasswordModal, SharedAuthModal, type AuthModalMode } from './components/AuthModals';
+import {
+  mapAuthError,
+  signOutShared,
+  subscribeSharedAuth,
+  type SharedUser,
+} from './lib/sharedAuth';
+import {
+  CHI_TIEU_STORAGE_KEY,
+  exportCombinedBackup,
+  formatCompactK,
+  formatVnd,
+  readWorkspaceSnapshot,
+  restoreCombinedBackup,
+  SO_NO_STORAGE_KEY,
+} from './modules/dataReaders';
+import { BRANCH_MODULES, getBranchById } from './modules/registry';
+import { SoChiTieuModule } from './modules/SoChiTieuModule';
+import { SoNoModule } from './modules/SoNoModule';
+import { applyWorkspaceTheme, getInitialTheme } from './modules/theme';
+import type { BranchId, ThemeMode, WorkspaceSnapshot } from './modules/types';
+
+const ACTIVE_BRANCH_KEY = 'so_tai_chinh_active_branch';
+
+function getInitialBranch(): BranchId {
+  const hash = window.location.hash.replace(/^#\/?/, '').trim();
+  if (hash && BRANCH_MODULES.some((m) => m.id === hash)) {
+    return hash as BranchId;
+  }
+  try {
+    const saved = localStorage.getItem(ACTIVE_BRANCH_KEY);
+    if (saved && BRANCH_MODULES.some((m) => m.id === saved)) {
+      return saved as BranchId;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return BRANCH_MODULES[0].id;
+}
+
+export default function App() {
+  const [activeBranch, setActiveBranch] = useState<BranchId>(() => getInitialBranch());
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => readWorkspaceSnapshot());
+  const [reloadKeys, setReloadKeys] = useState<{ chiTieu: number; soNo: number }>({
+    chiTieu: 0,
+    soNo: 0,
+  });
+
+  // Shared global authentication state
+  const [user, setUser] = useState<SharedUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authModal, setAuthModal] = useState<{ open: boolean; mode: AuthModalMode }>({
+    open: false,
+    mode: 'login',
+  });
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
+
+  const showToast = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
+    setToast({ text, tone });
+    window.setTimeout(() => {
+      setToast((curr) => (curr?.text === text ? null : curr));
+    }, 3500);
+  }, []);
+
+  const refreshSnapshot = useCallback(() => {
+    setSnapshot(readWorkspaceSnapshot());
+  }, []);
+
+  const reloadChiTieuModule = useCallback(() => {
+    setReloadKeys((prev) => ({ ...prev, chiTieu: prev.chiTieu + 1 }));
+  }, []);
+
+  useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let active = true;
+
+    subscribeSharedAuth((nextUser) => {
+      if (!active) return;
+      setUser(nextUser);
+      setAuthLoading(false);
+    })
+      .then((unsub) => {
+        if (active) unsubscribe = unsub;
+        else unsub();
+      })
+      .catch(() => {
+        if (active) setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    applyWorkspaceTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_BRANCH_KEY, activeBranch);
+    } catch {
+      // Ignore storage errors
+    }
+    if (window.location.hash !== `#/${activeBranch}`) {
+      window.history.replaceState(null, '', `#/${activeBranch}`);
+    }
+    refreshSnapshot();
+  }, [activeBranch, refreshSnapshot]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.replace(/^#\/?/, '').trim();
+      if (hash && BRANCH_MODULES.some((m) => m.id === hash)) {
+        setActiveBranch(hash as BranchId);
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (
+        event.key === CHI_TIEU_STORAGE_KEY ||
+        event.key === SO_NO_STORAGE_KEY ||
+        event.key === null
+      ) {
+        refreshSnapshot();
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [refreshSnapshot]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleOpenAuth = useCallback((mode: AuthModalMode = 'login') => {
+    setAuthModal({ open: true, mode });
+  }, []);
+
+  const handleAuthenticated = useCallback(() => {
+    reloadChiTieuModule();
+    refreshSnapshot();
+    showToast('Đã đăng nhập tài khoản chung.', 'ok');
+  }, [reloadChiTieuModule, refreshSnapshot, showToast]);
+
+  const handleSignOut = async () => {
+    try {
+      await signOutShared();
+      reloadChiTieuModule();
+      refreshSnapshot();
+      showToast('Đã đăng xuất tài khoản chung.', 'ok');
+    } catch (err) {
+      showToast(mapAuthError(err), 'err');
+    }
+  };
+
+  const handleExportAll = () => {
+    exportCombinedBackup();
+    showToast('Đã tải file sao lưu chung (.json).', 'ok');
+  };
+
+  const handleImportAll = async (file: File) => {
+    try {
+      const text = await file.text();
+      const result = restoreCombinedBackup(text);
+      showToast(result.message, result.ok ? 'ok' : 'err');
+      if (result.ok) {
+        setReloadKeys((prev) => ({
+          chiTieu: result.restoredKeys.includes(CHI_TIEU_STORAGE_KEY)
+            ? prev.chiTieu + 1
+            : prev.chiTieu,
+          soNo: result.restoredKeys.includes(SO_NO_STORAGE_KEY) ? prev.soNo + 1 : prev.soNo,
+        }));
+        refreshSnapshot();
+      }
+    } catch {
+      showToast('Không đọc được file sao lưu.', 'err');
+    }
+  };
+
+  const currentBranchMeta = getBranchById(activeBranch);
+
+  const getBranchSubLabel = (id: BranchId): string => {
+    if (id === 'chi-tieu') {
+      return snapshot.chiTieu.hasData
+        ? formatCompactK(snapshot.chiTieu.netWorthK)
+        : '0k';
+    }
+    if (id === 'so-no') {
+      return snapshot.soNo.totalOwedVnd > 0
+        ? formatVnd(snapshot.soNo.totalOwedVnd)
+        : snapshot.soNo.draftsCount > 0
+          ? `${snapshot.soNo.draftsCount} nháp`
+          : '0đ';
+    }
+    return '';
+  };
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden bg-[var(--canvas)] text-[var(--ink)] md:flex-row">
+      {/* Desktop Sidebar */}
+      <aside
+        className={`hidden md:flex md:shrink-0 md:flex-col border-r border-[var(--line)] bg-[var(--surface)] transition-all duration-200 ${
+          sidebarOpen ? 'md:w-[244px]' : 'md:w-[68px]'
+        }`}
+      >
+        <div className="flex h-14 items-center justify-between gap-2 border-b border-[var(--line)] px-4">
+          {sidebarOpen && (
+            <div className="flex items-center gap-2 text-base font-semibold tracking-tight text-[var(--ink)] whitespace-nowrap shrink-0">
+              <Wallet className="h-4.5 w-4.5 text-[var(--accent)]" />
+              <span>Sổ Tài Chính</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((open) => !open)}
+            aria-label={sidebarOpen ? 'Thu gọn thanh nhánh' : 'Mở rộng thanh nhánh'}
+            title={sidebarOpen ? 'Thu gọn thanh nhánh' : 'Mở rộng thanh nhánh'}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] transition-colors hover:bg-[var(--surface-soft)] hover:text-[var(--ink)] cursor-pointer mx-auto md:mx-0"
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+
+        <nav aria-label="Danh sách nhánh" className="flex-1 space-y-1 p-3 overflow-y-auto">
+          {sidebarOpen && (
+            <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[var(--muted)]">
+              Các nhánh tính năng
+            </div>
+          )}
+          {BRANCH_MODULES.map((branch) => {
+            const Icon = branch.icon;
+            const isActive = activeBranch === branch.id;
+            const subLabel = getBranchSubLabel(branch.id);
+            return (
+              <button
+                key={branch.id}
+                type="button"
+                onClick={() => setActiveBranch(branch.id)}
+                title={!sidebarOpen ? branch.name : undefined}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--accent)] text-[var(--on-accent)] font-medium'
+                    : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
+                } ${!sidebarOpen ? 'justify-center px-0' : ''}`}
+              >
+                <Icon className="h-4.5 w-4.5 shrink-0" />
+                {sidebarOpen && (
+                  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                    <span className="truncate">{branch.shortName}</span>
+                    {subLabel && (
+                      <span
+                        className={`font-num text-[11px] whitespace-nowrap shrink-0 ${
+                          isActive ? 'opacity-85' : 'text-[var(--muted)]'
+                        }`}
+                      >
+                        {subLabel}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[var(--line)] p-3">
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            className={`flex w-full items-center gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer whitespace-nowrap ${
+              !sidebarOpen ? 'justify-center px-0' : ''
+            }`}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            ) : (
+              <Moon className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+            )}
+            {sidebarOpen && <span>{theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}</span>}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* Mobile Top Bar */}
+        <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 md:hidden">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
+            {BRANCH_MODULES.map((branch) => {
+              const isActive = activeBranch === branch.id;
+              return (
+                <button
+                  key={branch.id}
+                  type="button"
+                  onClick={() => setActiveBranch(branch.id)}
+                  className={`inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                      : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {branch.shortName}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <AccountControls
+              user={user}
+              authLoading={authLoading}
+              compact
+              onOpenAuth={handleOpenAuth}
+              onOpenChangePassword={() => setPwModalOpen(true)}
+              onSignOut={handleSignOut}
+              onExportAll={handleExportAll}
+              onImportAll={handleImportAll}
+            />
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-[var(--accent)]" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Desktop Top Bar — breadcrumb left, unit info + shared login right */}
+        <header className="hidden h-14 shrink-0 items-center justify-between gap-8 border-b border-[var(--line)] bg-[var(--surface)] px-6 md:flex">
+          <div className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="text-[var(--muted)] whitespace-nowrap">Sổ Tài Chính</span>
+            <span className="text-[var(--muted)]" aria-hidden="true">
+              /
+            </span>
+            <span className="truncate font-semibold text-[var(--ink)]">
+              {currentBranchMeta.name}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-5 shrink-0">
+            {currentBranchMeta.unitLabel && (
+              <span className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
+                Đơn vị: {currentBranchMeta.unitLabel}
+              </span>
+            )}
+            <AccountControls
+              user={user}
+              authLoading={authLoading}
+              onOpenAuth={handleOpenAuth}
+              onOpenChangePassword={() => setPwModalOpen(true)}
+              onSignOut={handleSignOut}
+              onExportAll={handleExportAll}
+              onImportAll={handleImportAll}
+            />
+          </div>
+        </header>
+
+        {/* Keep-alive branch viewport */}
+        <main className="relative min-h-0 flex-1 overflow-hidden">
+          <SoChiTieuModule
+            theme={theme}
+            user={user}
+            isActive={activeBranch === 'chi-tieu'}
+            reloadKey={reloadKeys.chiTieu}
+            onNavigate={setActiveBranch}
+            onDataChange={refreshSnapshot}
+            onOpenAuth={handleOpenAuth}
+          />
+          <SoNoModule
+            theme={theme}
+            user={user}
+            isActive={activeBranch === 'so-no'}
+            reloadKey={reloadKeys.soNo}
+            onNavigate={setActiveBranch}
+            onDataChange={refreshSnapshot}
+            onOpenAuth={handleOpenAuth}
+          />
+        </main>
+      </div>
+
+      {/* Shared Modals */}
+      <SharedAuthModal
+        open={authModal.open}
+        mode={authModal.mode}
+        onModeChange={(mode) => setAuthModal((prev) => ({ ...prev, mode }))}
+        onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
+        onAuthenticated={handleAuthenticated}
+      />
+      <ChangePasswordModal open={pwModalOpen} onClose={() => setPwModalOpen(false)} />
+
+      {/* Quiet status toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-4 right-4 z-50 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg bg-[var(--surface)] ${
+            toast.tone === 'ok'
+              ? 'border-[var(--line)] text-[var(--pos)]'
+              : 'border-[var(--neg)] text-[var(--neg)]'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}

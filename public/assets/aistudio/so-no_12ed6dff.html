@@ -1,0 +1,3095 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sổ nợ đặt hộ</title>
+  <meta
+    name="description"
+    content="Ghi chép, chia đều tiền đặt hộ, theo dõi nợ quá hạn và tạo mã VietQR nhắc nợ ngay trên trình duyệt."
+  >
+  <meta property="og:title" content="Sổ nợ đặt hộ">
+  <meta
+    property="og:description"
+    content="Ghi chép, chia đều tiền đặt hộ, theo dõi nợ quá hạn và tạo mã VietQR nhắc nợ ngay trên trình duyệt."
+  >
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Phông chữ tiếng Việt rõ nét -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  >
+
+  <style>
+    /* ============================================================
+       1. BẢNG MÀU SÁNG VÀ TỐI
+       ============================================================ */
+    :root {
+      color-scheme: light;
+      --bg: #eef3ef;
+      --paper: #ffffff;
+      --paper-soft: #f6f9f7;
+      --ink: #17302a;
+      --muted: #566e66;
+      --line: #c9d8d1;
+      --accent: #0f6b52;
+      --accent-hover: #0b5642;
+      --on-accent: #ffffff;
+      --danger: #b3261e;
+      --danger-soft: #fceeed;
+      --radius: 14px;
+      --radius-sm: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #0f1916;
+        --paper: #172521;
+        --paper-soft: #1d2e29;
+        --ink: #e4f0ea;
+        --muted: #98b0a7;
+        --line: #2d423b;
+        --accent: #5cc7a5;
+        --accent-hover: #74d4b5;
+        --on-accent: #08231b;
+        --danger: #ff8a80;
+        --danger-soft: #3a1f1e;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1916;
+      --paper: #172521;
+      --paper-soft: #1d2e29;
+      --ink: #e4f0ea;
+      --muted: #98b0a7;
+      --line: #2d423b;
+      --accent: #5cc7a5;
+      --accent-hover: #74d4b5;
+      --on-accent: #08231b;
+      --danger: #ff8a80;
+      --danger-soft: #3a1f1e;
+    }
+
+    /* ============================================================
+       2. THIẾT LẬP CHUNG VÀ KIỂU CHỮ
+       ============================================================ */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .number {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .text-danger {
+      color: var(--danger);
+    }
+
+    .text-muted {
+      color: var(--muted);
+    }
+
+    .text-accent {
+      color: var(--accent);
+    }
+
+    /* ============================================================
+       3. KHUNG TRANG VÀ PHẦN ĐẦU
+       ============================================================ */
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .header-title {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .header-total {
+      margin: 2px 0 4px;
+      font-size: 2.2rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .header-overdue {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .header-overdue.is-late {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    .theme-button {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+
+    .theme-button svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .warning-banner {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--danger);
+      border-radius: var(--radius-sm);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    /* ============================================================
+       4. THANH CHUYỂN TAB (DI ĐỘNG)
+       ============================================================ */
+    .tab-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin: 16px 0;
+      padding: 4px;
+      background-color: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .tab-nav button {
+      min-height: 44px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--ink);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tab-nav button:hover {
+      background-color: var(--paper-soft);
+    }
+
+    .tab-nav button.is-active {
+      background-color: var(--accent);
+      color: var(--on-accent);
+    }
+
+    /* ============================================================
+       5. KHỐI HỘP, MỤC THU GỌN, NÚT BẤM VÀ Ô NHẬP LIỆU
+       ============================================================ */
+    .layout {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-title {
+      display: none;
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .box {
+      background-color: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    details > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 13px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      transition: background-color 150ms ease;
+    }
+
+    details > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details > summary:hover {
+      background-color: var(--paper-soft);
+    }
+
+    details > summary::after {
+      content: "▾";
+      font-size: 0.9rem;
+      color: var(--muted);
+      transition: transform 180ms ease;
+    }
+
+    details[open] > summary::after {
+      transform: rotate(180deg);
+    }
+
+    .box-body {
+      padding: 4px 16px 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    .field-label {
+      display: block;
+      margin: 12px 0 4px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      min-height: 40px;
+      font-size: 0.95rem;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    button,
+    input {
+      font: inherit;
+      color: var(--ink);
+      background-color: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    button {
+      min-height: 42px;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    button:hover {
+      background-color: var(--paper-soft);
+    }
+
+    button.primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger-text {
+      color: var(--danger);
+    }
+
+    button.danger-text:hover {
+      background-color: var(--danger-soft);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+    }
+
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      min-height: 20px;
+      padding: 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .actions .grow {
+      flex: 1;
+    }
+
+    .error-text {
+      margin: 10px 0 0;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--danger);
+    }
+
+    /* ============================================================
+       6. DÒNG NHẬP LIỆU VÀ CHIA ĐỀU
+       ============================================================ */
+    .date-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .date-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .date-row button {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .entry-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .entry-line {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .entry-line input {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .entry-line input.input-amount {
+      flex: 0 0 112px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .entry-line button.btn-remove-line {
+      flex-shrink: 0;
+      min-width: 36px;
+      padding: 0 8px;
+      color: var(--muted);
+      border-color: transparent;
+    }
+
+    .entry-line button.btn-remove-line:hover {
+      color: var(--danger);
+      background-color: var(--danger-soft);
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .quick-chips button {
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.88rem;
+      background-color: var(--paper-soft);
+      white-space: nowrap;
+    }
+
+    .quick-chips button.is-selected {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-accent);
+      font-weight: 500;
+    }
+
+    .split-preview {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background-color: var(--paper-soft);
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-preview-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 0;
+    }
+
+    .split-preview-row.is-mine {
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* ============================================================
+       7. THẺ NGƯỜI NỢ, KÉO THẢ VÀ NHẮC NỢ
+       ============================================================ */
+    .debt-card-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .drag-handle {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      min-height: 38px;
+      margin-left: -4px;
+      font-size: 1.35rem;
+      line-height: 1;
+      color: var(--muted);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      border-radius: 8px;
+    }
+
+    .drag-handle:hover {
+      color: var(--ink);
+      background-color: var(--paper-soft);
+    }
+
+    .debt-card.is-dragging {
+      position: relative;
+      z-index: 10;
+      border-color: var(--accent);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    .debt-card.is-dragging .drag-handle {
+      cursor: grabbing;
+      color: var(--accent);
+    }
+
+    .debt-name-group {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .debt-name {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .debt-overdue {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--danger);
+      white-space: nowrap;
+    }
+
+    .debt-balance {
+      font-size: 1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .debt-card details > summary {
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .debt-card details > summary:hover {
+      color: var(--ink);
+    }
+
+    .debt-card details + details {
+      border-top: 1px solid var(--line);
+    }
+
+    .debt-items {
+      padding: 4px 16px 12px;
+    }
+
+    .debt-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      font-size: 0.92rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .debt-item:last-child {
+      border-bottom: 0;
+    }
+
+    .debt-item-desc {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .debt-item button {
+      min-height: 32px;
+      padding: 2px 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .debt-item button.is-confirming {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .debt-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .debt-item-edit {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .debt-item-edit-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .debt-item-edit-fields input {
+      min-height: 36px;
+      padding: 4px 10px;
+      font-size: 0.88rem;
+    }
+
+    .debt-item-edit-fields .edit-date {
+      flex: 0 0 136px;
+    }
+
+    .debt-item-edit-fields .edit-amount {
+      flex: 0 0 112px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .debt-item-edit-fields .edit-desc {
+      flex: 1 1 140px;
+      min-width: 0;
+    }
+
+    .debt-item-edit-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .debt-item-edit-actions button.primary {
+      color: var(--on-accent);
+    }
+
+    .payment-area {
+      padding: 8px 16px 14px;
+    }
+
+    .partial-input {
+      width: 158px;
+      flex: 1 1 150px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reminder-box {
+      margin-top: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background-color: var(--paper-soft);
+    }
+
+    .reminder-box pre {
+      margin: 0 0 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .qr-image {
+      display: block;
+      width: 260px;
+      max-width: 100%;
+      margin-top: 10px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background-color: #ffffff;
+    }
+
+    .empty-state {
+      padding: 28px 20px;
+      text-align: center;
+      background-color: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    .empty-state p {
+      margin: 0;
+    }
+
+    .empty-state .sub {
+      margin-top: 4px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .settled-list {
+      padding: 12px;
+      border-top: 1px solid var(--line);
+      background-color: var(--paper-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mono-input {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    .report-check-all {
+      margin-top: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 600;
+    }
+
+    .report-people-list {
+      display: flex;
+      flex-direction: column;
+      padding: 4px 0;
+    }
+
+    .report-person-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+      padding: 4px 0;
+      font-size: 0.94rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .report-person-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .report-person-amount {
+      flex-shrink: 0;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .report-textarea {
+      width: 100%;
+      min-height: 128px;
+      margin-top: 10px;
+      padding: 10px 12px;
+      resize: vertical;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--ink);
+      background-color: var(--paper-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+    }
+
+    .report-textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .report-empty {
+      margin: 10px 0 2px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .draft-box {
+      margin-bottom: 12px;
+      border-style: dashed;
+      border-color: var(--accent);
+      background-color: var(--paper);
+    }
+
+    .draft-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .draft-title {
+      font-weight: 600;
+      font-size: 0.96rem;
+      color: var(--ink);
+    }
+
+    .draft-title .draft-total {
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .draft-header button {
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+
+    .draft-items {
+      padding: 0 14px;
+    }
+
+    .draft-batch {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .draft-batch:last-child {
+      border-bottom: 0;
+    }
+
+    .draft-batch-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .draft-batch-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .draft-batch-head-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .draft-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .draft-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .draft-row input {
+      min-width: 0;
+      flex: 1;
+      min-height: 38px;
+      padding: 4px 10px;
+      font-size: 0.9rem;
+    }
+
+    .draft-row .draft-amount {
+      flex: 0 0 110px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .draft-row .btn-remove-draft-row {
+      flex-shrink: 0;
+      min-width: 32px;
+      min-height: 34px;
+      padding: 0 6px;
+      color: var(--muted);
+      border-color: transparent;
+    }
+
+    .draft-row .btn-remove-draft-row:hover {
+      color: var(--danger);
+      background-color: var(--danger-soft);
+    }
+
+    .draft-split-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .draft-split-fields input {
+      min-height: 38px;
+      padding: 4px 10px;
+      font-size: 0.9rem;
+    }
+
+    .draft-split-fields .draft-split-names {
+      flex: 1.5 1 160px;
+      min-width: 0;
+    }
+
+    .draft-split-fields .draft-split-total {
+      flex: 0 0 120px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .draft-split-fields .draft-split-desc {
+      flex: 1 1 130px;
+      min-width: 0;
+    }
+
+    .draft-split-me {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .draft-split-preview {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .draft-date {
+      width: 142px;
+      flex: 0 0 142px;
+      min-height: 36px;
+      padding: 4px 8px;
+      font-size: 0.86rem;
+    }
+
+    .draft-batch-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .draft-batch-actions button {
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+
+    .draft-batch-actions button.btn-delete-draft {
+      color: var(--muted);
+    }
+
+    .draft-batch-actions button.is-confirming {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .draft-error {
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--danger);
+    }
+
+    .draft-quick-chips {
+      margin-top: 2px;
+    }
+
+    .draft-quick-chips button {
+      min-height: 30px;
+      padding: 2px 10px;
+      font-size: 0.82rem;
+    }
+
+    button.danger-text.is-confirming {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .history-list {
+      padding: 2px 16px 12px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      font-size: 0.88rem;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .history-item:last-child {
+      border-bottom: 0;
+    }
+
+    .history-item-desc {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .history-item-amt {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .history-item-amt.is-payment {
+      color: var(--accent);
+    }
+
+    .history-item button {
+      min-height: 28px;
+      padding: 2px 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      border-color: transparent;
+      flex-shrink: 0;
+    }
+
+    .history-item button:hover {
+      color: var(--danger);
+      background-color: var(--danger-soft);
+    }
+
+    .history-item button.is-confirming {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .restore-confirm {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--danger);
+      border-radius: var(--radius-sm);
+      background-color: var(--danger-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.88rem;
+    }
+
+    .restore-confirm[hidden] {
+      display: none;
+    }
+
+    .restore-confirm p {
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .restore-confirm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .restore-confirm-actions button {
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.86rem;
+    }
+
+    .restore-confirm-actions button.btn-confirm-restore {
+      background-color: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .restore-confirm-actions button.btn-confirm-restore:hover {
+      opacity: 0.92;
+      background-color: var(--danger);
+    }
+
+    /* ============================================================
+       8. BỐ CỤC RỘNG 2 CỘT TRÊN MÁY TÍNH
+       ============================================================ */
+    @media (min-width: 900px) {
+      .page {
+        padding: 28px 24px 56px;
+      }
+
+      .tab-nav {
+        display: none;
+      }
+
+      .panel-title {
+        display: block;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+        gap: 24px;
+        align-items: start;
+        margin-top: 20px;
+      }
+
+      #panel-add,
+      #panel-debt {
+        display: block !important;
+      }
+
+      #panel-add {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      #panel-debt {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+      }
+
+      #panel-backup {
+        grid-column: 1;
+        grid-row: 2;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <!-- ========== PHẦN ĐẦU: TỔNG NỢ VÀ ĐỔI GIAO DIỆN ========== -->
+    <header class="header">
+      <div>
+        <h1 class="header-title">Mọi người còn nợ bạn</h1>
+        <div class="header-total" id="total-owed">0đ</div>
+        <p class="header-overdue is-late" id="overdue-status" hidden></p>
+      </div>
+      <button type="button" class="theme-button" id="theme-toggle" aria-label="Đổi giao diện sáng hoặc tối" title="Đổi giao diện sáng hoặc tối"></button>
+    </header>
+
+    <div class="warning-banner" id="save-warning" hidden>
+      Trình duyệt này không lưu được dữ liệu. Hãy tải file về và mở bằng Chrome hoặc Safari.
+    </div>
+
+    <!-- Thanh chuyển tab trên màn hình điện thoại -->
+    <nav class="tab-nav" id="tab-nav" aria-label="Chọn mục">
+      <button type="button" data-tab="add" class="is-active">Ghi nợ</button>
+      <button type="button" data-tab="debt">Sổ nợ</button>
+    </nav>
+
+    <!-- Danh sách gợi ý tên cũ dùng chung cho các ô nhập tên -->
+    <datalist id="people-datalist"></datalist>
+
+    <div class="layout">
+      <!-- ========== CỘT GHI NỢ (Ghi từng người + Chia đều) ========== -->
+      <section id="panel-add" aria-label="Ghi nợ">
+        <h2 class="panel-title">Ghi nợ</h2>
+
+        <div class="stack">
+          <!-- Khối 1: Ghi từng người -->
+          <details class="box" open>
+            <summary>Ghi từng người</summary>
+            <div class="box-body">
+              <label class="field-label" for="date-each">Ngày</label>
+              <div class="date-row">
+                <input id="date-each" type="date" autocomplete="off">
+                <button type="button" data-set-today="date-each">Nay</button>
+              </div>
+
+              <div class="entry-lines" id="each-lines"></div>
+
+              <div class="actions">
+                <button type="button" id="add-line-button">+ Thêm dòng</button>
+                <button type="button" id="draft-each-button">Ghi nháp</button>
+                <button type="button" class="primary grow" id="save-each-button">Ghi nợ</button>
+              </div>
+
+              <p class="error-text" id="each-error" role="alert"></p>
+            </div>
+          </details>
+
+          <!-- Khối 2: Chia đều -->
+          <details class="box">
+            <summary>Chia đều</summary>
+            <div class="box-body">
+              <label class="field-label" for="date-split">Ngày</label>
+              <div class="date-row">
+                <input id="date-split" type="date" autocomplete="off">
+                <button type="button" data-set-today="date-split">Nay</button>
+              </div>
+
+              <label class="field-label" for="split-names">Tên mọi người (cách nhau bằng dấu phẩy)</label>
+              <input id="split-names" type="text" placeholder="Tiên, Quang, Hà">
+
+              <div class="quick-chips" id="quick-chips"></div>
+
+              <label class="field-label" for="split-total">Tổng tiền (đồng)</label>
+              <input id="split-total" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="VD: 120.000">
+
+              <label class="field-label" for="split-desc">Nợ cho việc gì</label>
+              <input id="split-desc" type="text" placeholder="Trà sữa chiều">
+
+              <label class="checkbox-label">
+                <input id="split-include-me" type="checkbox" checked>
+                <span>Tính cả phần của tôi</span>
+              </label>
+
+              <div id="split-preview" aria-live="polite"></div>
+
+              <div class="actions">
+                <button type="button" id="draft-split-button">Ghi nháp</button>
+                <button type="button" class="primary grow" id="save-split-button">Ghi nợ</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ========== CỘT SỔ NỢ (Bản nháp + Đang nợ + Đã trả hết) ========== -->
+      <section id="panel-debt" aria-label="Sổ nợ" hidden>
+        <h2 class="panel-title">Sổ nợ</h2>
+        <div id="draft-list"></div>
+        <div id="debt-list"></div>
+      </section>
+
+      <!-- ========== BÁO CÁO NỢ + MÃ QR VÀ SAO LƯU ========== -->
+      <section id="panel-backup" aria-label="Báo cáo nợ, mã QR và sao lưu">
+        <div class="stack">
+          <details class="box" id="report-box">
+            <summary>Báo cáo nợ</summary>
+            <div class="box-body">
+              <div id="report-controls">
+                <label class="checkbox-label report-check-all">
+                  <input id="report-select-all" type="checkbox">
+                  <span>Chọn tất cả</span>
+                </label>
+
+                <div class="report-people-list" id="report-people-list"></div>
+
+                <label class="field-label" for="report-message">Nội dung tin nhắn (có thể sửa trực tiếp)</label>
+                <textarea
+                  id="report-message"
+                  class="report-textarea"
+                  rows="6"
+                  placeholder="Chọn ít nhất 1 người để tạo báo cáo..."
+                ></textarea>
+
+                <div class="actions">
+                  <button type="button" class="primary grow" id="report-copy-button">Sao chép tin nhắn</button>
+                  <button type="button" id="report-reset-button">Tạo lại mẫu</button>
+                </div>
+              </div>
+
+              <p class="report-empty" id="report-empty" hidden>Hiện không có ai đang nợ.</p>
+            </div>
+          </details>
+
+          <details class="box">
+            <summary>Mã QR và sao lưu</summary>
+            <div class="box-body">
+              <label class="field-label" for="bank-code">Mã ngân hàng (VD: VCB, MB, TCB)</label>
+              <input id="bank-code" type="text" placeholder="VCB">
+
+              <label class="field-label" for="bank-account">Số tài khoản</label>
+              <input id="bank-account" class="mono-input" type="text" inputmode="numeric">
+
+              <label class="field-label" for="bank-owner">Tên chủ tài khoản</label>
+              <input id="bank-owner" type="text">
+
+              <div class="actions">
+                <button type="button" id="backup-button">Tải bản sao lưu</button>
+                <button type="button" id="restore-button">Khôi phục từ file</button>
+                <input id="restore-file-input" type="file" accept=".json" hidden>
+              </div>
+              <div id="restore-confirm" class="restore-confirm" hidden></div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /* ============================================================
+       1. CẤU HÌNH VÀ HÀM TIỆN ÍCH CƠ BẢN
+       ============================================================ */
+    const STORAGE_KEY = 'so-no-v1';
+    const THEME_KEY = 'so-no-theme';
+    const MS_PER_DAY = 86_400_000;
+
+    /** Lấy nhanh phần tử HTML theo id */
+    function getElement(id) {
+      return document.getElementById(id);
+    }
+
+    /** Định dạng tiền VNĐ, ví dụ: 45000 -> "45.000đ" */
+    function formatMoney(amount) {
+      return amount.toLocaleString('vi-VN') + 'đ';
+    }
+
+    /** Chống lỗi hiển thị / chèn HTML khi in tên hoặc ghi chú người dùng nhập */
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"]/g, function (char) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char];
+      });
+    }
+
+    /** Lấy ngày hôm nay theo múi giờ máy (định dạng YYYY-MM-DD) */
+    function getTodayISO() {
+      const localTime = Date.now() - new Date().getTimezoneOffset() * 60_000;
+      return new Date(localTime).toISOString().slice(0, 10);
+    }
+
+    /** Đổi "YYYY-MM-DD" thành "DD/MM" để hiển thị gọn */
+    function formatDayMonth(isoDate) {
+      if (!isoDate || isoDate.length < 10) return isoDate;
+      return isoDate.slice(8, 10) + '/' + isoDate.slice(5, 7);
+    }
+
+    /** Định dạng chuỗi chữ số nguyên với dấu chấm phân cách nghìn (VD: "120000" -> "120.000") */
+    function formatThousandsString(rawValue) {
+      const digits = String(rawValue).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+      if (!digits) return '';
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    /** Tự động chèn dấu chấm khi đang gõ tiền mà vẫn giữ nguyên vị trí con trỏ */
+    function applyLiveMoneyFormatting(input) {
+      const oldValue = input.value;
+      const cursorPos = input.selectionStart;
+      const digitsBeforeCursor = typeof cursorPos === 'number'
+        ? oldValue.slice(0, cursorPos).replace(/\D/g, '').length
+        : null;
+
+      const formatted = formatThousandsString(oldValue);
+      if (formatted === oldValue) return;
+
+      input.value = formatted;
+
+      if (digitsBeforeCursor !== null) {
+        let seenDigits = 0;
+        let newCursorPos = 0;
+        while (newCursorPos < formatted.length && seenDigits < digitsBeforeCursor) {
+          if (/\d/.test(formatted[newCursorPos])) {
+            seenDigits += 1;
+          }
+          newCursorPos += 1;
+        }
+        input.setSelectionRange(newCursorPos, newCursorPos);
+      }
+    }
+
+    /** Đọc số tiền nguyên theo đơn vị "đồng" (nhập tay từng đồng) */
+    function parseVndAmount(rawValue) {
+      const cleaned = String(rawValue).replace(/[^\d-]/g, '');
+      const parsed = parseInt(cleaned, 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    }
+
+    /** Cắt khoảng trắng thừa và chuẩn hoá Unicode cho tên */
+    function normalizeName(raw) {
+      return raw.trim().normalize();
+    }
+
+    /* ============================================================
+       2. QUẢN LÝ DỮ LIỆU VÀ LƯU TRỮ (LOCALSTORAGE)
+       ============================================================ */
+    let database = {
+      people: [],
+      tx: [],
+      drafts: [],
+      bank: '',
+      acc: '',
+      owner: '',
+    };
+
+    let canSaveToStorage = true;
+    let txSequence = 0;
+    let editingTxId = null;
+
+    /** Lưu lại các mục người dùng chủ động thu gọn (mặc định mở tất cả trong Sổ nợ) */
+    const closedSections = new Set();
+
+    /** Lưu lại các mục Lịch sử đang mở (mặc định thu gọn để thẻ người gọn mắt) */
+    const openHistorySections = new Set();
+
+    /** Dữ liệu bản sao lưu đang chờ người dùng xác nhận ghi đè */
+    let pendingRestoreData = null;
+
+    /** Lưu các tên đang bỏ tick trong mục Báo cáo nợ (mặc định tick hết ai còn nợ) */
+    const reportUncheckedNames = new Set();
+    let reportHasCustomText = false;
+
+    function loadDatabase() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.people) && Array.isArray(parsed.tx)) {
+            database = {
+              people: parsed.people,
+              tx: parsed.tx,
+              drafts: normalizeDraftList(parsed.drafts),
+              bank: parsed.bank || '',
+              acc: parsed.acc || '',
+              owner: parsed.owner || '',
+            };
+          }
+        }
+      } catch (error) {
+        canSaveToStorage = false;
+        getElement('save-warning').hidden = false;
+      }
+    }
+
+    function saveDatabase() {
+      if (!canSaveToStorage) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+      } catch (error) {
+        getElement('save-warning').hidden = false;
+      }
+    }
+
+    const SUN_ICON_SVG =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="4"></circle>' +
+        '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>' +
+      '</svg>';
+
+    const MOON_ICON_SVG =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>' +
+      '</svg>';
+
+    function updateThemeButton(theme) {
+      const btn = getElement('theme-toggle');
+      const isDark = theme === 'dark';
+      btn.innerHTML = isDark ? SUN_ICON_SVG : MOON_ICON_SVG;
+      const label = isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
+
+    /** Quản lý giao diện sáng / tối */
+    function getCurrentTheme() {
+      const attr = document.documentElement.getAttribute('data-theme');
+      if (attr === 'dark' || attr === 'light') return attr;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      updateThemeButton(theme);
+      try {
+        localStorage.setItem(THEME_KEY, theme);
+      } catch (error) {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+    }
+
+    function initTheme() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem(THEME_KEY);
+      } catch (error) {
+        saved = null;
+      }
+      if (saved === 'dark' || saved === 'light') {
+        applyTheme(saved);
+      } else {
+        updateThemeButton(getCurrentTheme());
+      }
+    }
+
+    /* ============================================================
+       3. NGHIỆP VỤ TÍNH NỢ VÀ CHIA ĐỀU
+       ============================================================ */
+    function addTransaction(who, amountVnd, description, date) {
+      database.tx.push({
+        id: Date.now() * 100 + (txSequence++ % 100),
+        who: who,
+        amt: amountVnd,
+        desc: description,
+        date: date,
+      });
+    }
+
+    /**
+     * Tên trùng (không phân biệt hoa/thường) thì gộp vào người cũ;
+     * tên mới thì tự thêm vào danh sách.
+     */
+    function findOrAddPerson(rawName) {
+      const cleaned = normalizeName(rawName);
+      const existing = database.people.find(function (person) {
+        return person.toLowerCase() === cleaned.toLowerCase();
+      });
+      if (existing) return existing;
+      database.people.push(cleaned);
+      return cleaned;
+    }
+
+    /**
+     * Tính công nợ của một người theo nguyên tắc trả tiền trừ vào khoản cũ nhất trước (FIFO).
+     */
+    function calculatePersonSummary(name) {
+      const personTx = database.tx.filter(function (item) {
+        return item.who === name;
+      });
+
+      const balance = personTx.reduce(function (sum, item) {
+        return sum + item.amt;
+      }, 0);
+
+      let remainingPaid = -personTx.reduce(function (sum, item) {
+        return sum + Math.min(0, item.amt);
+      }, 0);
+
+      const debtsOldestFirst = personTx
+        .filter(function (item) { return item.amt > 0; })
+        .sort(function (a, b) {
+          return a.date.localeCompare(b.date) || a.id - b.id;
+        });
+
+      const openItems = [];
+      for (const debt of debtsOldestFirst) {
+        const applied = Math.min(remainingPaid, debt.amt);
+        remainingPaid -= applied;
+        if (debt.amt > applied) {
+          openItems.push({ ...debt, left: debt.amt - applied });
+        }
+      }
+
+      const daysOverdue = openItems.length > 0
+        ? Math.round((new Date(getTodayISO()) - new Date(openItems[0].date)) / MS_PER_DAY)
+        : 0;
+
+      const history = personTx.slice().sort(function (a, b) {
+        return b.id - a.id;
+      });
+      const latestTx = history[0] || null;
+
+      return {
+        name: name,
+        bal: balance,
+        open: openItems,
+        days: daysOverdue,
+        lastTx: latestTx,
+        history: history,
+      };
+    }
+
+    /** Tách danh sách tên cách nhau bằng dấu phẩy và loại bỏ tên trùng */
+    function parseUniqueNamesFromText(raw) {
+      const map = new Map();
+      for (const part of String(raw || '').split(',')) {
+        const cleaned = normalizeName(part);
+        if (!cleaned) continue;
+        const key = cleaned.toLowerCase();
+        if (!map.has(key)) {
+          map.set(key, cleaned);
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function parseSplitNames() {
+      return parseUniqueNamesFromText(getElement('split-names').value);
+    }
+
+    /** Chia đều tổng tiền: làm tròn tổng lên số gần nhất chia hết cho số người */
+    function computeEqualSharesFromValues(rawNames, totalVnd, includeMe) {
+      const names = parseUniqueNamesFromText(rawNames);
+      if (names.length === 0 || totalVnd <= 0) {
+        return null;
+      }
+
+      const headCount = names.length + (includeMe ? 1 : 0);
+      const sharePerPerson = Math.ceil(totalVnd / headCount);
+
+      return {
+        names: names,
+        shares: names.map(function () { return sharePerPerson; }),
+        mine: includeMe ? sharePerPerson : 0,
+      };
+    }
+
+    function calculateEqualShares() {
+      return computeEqualSharesFromValues(
+        getElement('split-names').value,
+        parseVndAmount(getElement('split-total').value),
+        getElement('split-include-me').checked
+      );
+    }
+
+    function buildVietQrUrl(summary) {
+      if (!database.bank || !database.acc || summary.bal <= 0) return '';
+      const addInfo = summary.name + ' tra tien an';
+      return (
+        'https://img.vietqr.io/image/' +
+        encodeURIComponent(database.bank) + '-' +
+        encodeURIComponent(database.acc) +
+        '-compact2.png?amount=' + summary.bal +
+        '&addInfo=' + encodeURIComponent(addInfo) +
+        '&accountName=' + encodeURIComponent(database.owner)
+      );
+    }
+
+    function buildReminderMessage(summary, qrUrl) {
+      const itemLines = summary.open.map(function (item) {
+        return '- ' + formatDayMonth(item.date) + ' ' + item.desc + ': ' + formatMoney(item.left);
+      });
+      const lines = [
+        summary.name + ' ơi, gửi bạn các khoản chưa trả:',
+        ...itemLines,
+        'Tổng: ' + formatMoney(summary.bal),
+      ];
+      if (qrUrl) {
+        lines.push('QR: ' + qrUrl);
+      }
+      return lines.join('\n');
+    }
+
+    /* ============================================================
+       4. VẼ GIAO DIỆN (RENDER)
+       ============================================================ */
+    function addEachLineRow() {
+      const container = getElement('each-lines');
+      const row = document.createElement('div');
+      row.className = 'entry-line';
+      row.innerHTML =
+        '<input class="line-name" list="people-datalist" placeholder="Tên" aria-label="Tên">' +
+        '<input class="line-amount input-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Đồng" aria-label="Số tiền (đồng)">' +
+        '<input class="line-desc" placeholder="Nợ gì" aria-label="Nợ gì">' +
+        '<button type="button" class="btn-remove-line" data-remove-line title="Xoá dòng" aria-label="Xoá dòng">×</button>';
+      container.appendChild(row);
+    }
+
+    function renderSharePreview() {
+      const preview = getElement('split-preview');
+      const result = calculateEqualShares();
+
+      if (!result) {
+        preview.className = '';
+        preview.innerHTML = '';
+        return;
+      }
+
+      const rowsHtml = result.names.map(function (name, index) {
+        return (
+          '<div class="split-preview-row">' +
+            '<span class="text-muted">' + escapeHtml(name) + '</span>' +
+            '<strong>' + formatMoney(result.shares[index]) + '</strong>' +
+          '</div>'
+        );
+      }).join('');
+
+      const myRowHtml = result.mine > 0
+        ? '<div class="split-preview-row is-mine">' +
+            '<span class="text-muted">Tôi</span>' +
+            '<strong>' + formatMoney(result.mine) + '</strong>' +
+          '</div>'
+        : '';
+
+      preview.className = 'split-preview';
+      preview.innerHTML = rowsHtml + myRowHtml;
+    }
+
+    function renderQuickPickChips() {
+      const selectedSet = new Set(parseSplitNames().map(function (name) {
+        return name.toLowerCase();
+      }));
+
+      getElement('quick-chips').innerHTML = database.people.map(function (name) {
+        const isSelected = selectedSet.has(name.toLowerCase());
+        return (
+          '<button type="button" data-pick-person="' + escapeHtml(name) + '"' +
+          (isSelected ? ' class="is-selected"' : '') + '>' +
+          escapeHtml(name) +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    function createFoldHtml(key, title, bodyHtml) {
+      const isOpen = !closedSections.has(key) ? ' open' : '';
+      return '<details data-fold-key="' + escapeHtml(key) + '"' + isOpen + '>' +
+        '<summary>' + title + '</summary>' +
+        bodyHtml +
+        '</details>';
+    }
+
+    function createHistoryFoldHtml(name, history) {
+      if (!history || history.length === 0) return '';
+      const key = 'hist:' + name;
+      const isOpen = openHistorySections.has(key) ? ' open' : '';
+      const rowsHtml = history.map(function (item) {
+        const isPayment = item.amt < 0;
+        const amountText = isPayment
+          ? '−' + formatMoney(-item.amt)
+          : '+' + formatMoney(item.amt);
+        const amountClass = isPayment ? 'history-item-amt is-payment' : 'history-item-amt';
+        return (
+          '<div class="history-item">' +
+            '<span class="history-item-desc">' +
+              '<span class="text-muted number">' + formatDayMonth(item.date) + '</span> ' +
+              escapeHtml(item.desc) +
+            '</span>' +
+            '<span class="' + amountClass + '">' + amountText + '</span>' +
+            '<button type="button" data-remove-tx="' + item.id + '" aria-label="Xoá giao dịch này">×</button>' +
+          '</div>'
+        );
+      }).join('');
+
+      return '<details data-history-key="' + escapeHtml(key) + '"' + isOpen + '>' +
+        '<summary>Lịch sử (' + history.length + ')</summary>' +
+        '<div class="history-list">' + rowsHtml + '</div>' +
+        '</details>';
+    }
+
+    function createDebtorCardHtml(summary) {
+      const isOverdue = summary.bal > 0 && summary.days > 3;
+      const balanceText = summary.bal < 0
+        ? 'Trả dư ' + formatMoney(-summary.bal)
+        : formatMoney(summary.bal);
+
+      const handleHtml = summary.bal !== 0
+        ? '<span class="drag-handle" title="Giữ và kéo để đổi chỗ" aria-hidden="true">≡</span>'
+        : '';
+
+      const overdueHtml = isOverdue
+        ? '<span class="debt-overdue">· ' + summary.days + ' ngày</span>'
+        : '';
+
+      const balanceClass = summary.bal > 0 ? 'debt-balance' : 'debt-balance text-accent';
+
+      // Chi tiết các khoản còn nợ
+      const itemsHtml = summary.open.map(function (item) {
+        if (editingTxId === item.id) {
+          const originalNote = item.left < item.amt
+            ? '<small class="text-muted">Đang sửa số tiền gốc (đã trả ' + formatMoney(item.amt - item.left) + ')</small>'
+            : '';
+          return (
+            '<div class="debt-item" data-edit-row="' + item.id + '">' +
+              '<div class="debt-item-edit">' +
+                '<div class="debt-item-edit-fields">' +
+                  '<input class="edit-date" type="date" value="' + escapeHtml(item.date) + '" aria-label="Ngày">' +
+                  '<input class="edit-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input value="' + formatThousandsString(item.amt) + '" placeholder="Đồng" aria-label="Số tiền (đồng)">' +
+                  '<input class="edit-desc" type="text" value="' + escapeHtml(item.desc) + '" placeholder="Nợ gì" aria-label="Nợ gì">' +
+                '</div>' +
+                '<div class="debt-item-edit-actions">' +
+                  '<button type="button" class="primary" data-save-edit="' + item.id + '">Lưu</button>' +
+                  '<button type="button" data-cancel-edit>Huỷ</button>' +
+                  originalNote +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        const partialNote = item.left < item.amt
+          ? ' <small class="text-muted">(còn lại của ' + formatMoney(item.amt) + ')</small>'
+          : '';
+        return (
+          '<div class="debt-item">' +
+            '<span class="debt-item-desc">' +
+              '<span class="text-muted number">' + formatDayMonth(item.date) + '</span> ' +
+              escapeHtml(item.desc) + partialNote +
+            '</span>' +
+            '<strong class="number">' + formatMoney(item.left) + '</strong>' +
+            '<span class="debt-item-actions">' +
+              '<button type="button" data-edit-tx="' + item.id + '" aria-label="Sửa khoản này">Sửa</button>' +
+              '<button type="button" data-remove-tx="' + item.id + '" aria-label="Xoá khoản ghi nhầm">×</button>' +
+            '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      const itemsFoldHtml = summary.open.length > 0
+        ? createFoldHtml('items:' + summary.name, 'Chi tiết nợ (' + summary.open.length + ')', '<div class="debt-items">' + itemsHtml + '</div>')
+        : '';
+
+      // Khu vực thanh toán
+      const payButtons = [];
+      if (summary.bal > 0) {
+        payButtons.push('<button type="button" class="primary" data-pay-full>Đã trả hết</button>');
+        payButtons.push('<input class="partial-input" type="text" inputmode="numeric" autocomplete="off" data-money-input placeholder="Trả 1 phần (đồng)" aria-label="Số tiền trả một phần (đồng)">');
+        payButtons.push('<button type="button" data-pay-partial>Trừ nợ</button>');
+        payButtons.push('<button type="button" data-remind>Nhắc nợ</button>');
+      }
+      if (summary.bal < 0) {
+        payButtons.push('<button type="button" class="primary" data-refund-overpaid>Đã trả lại tiền dư</button>');
+      }
+      if (summary.lastTx && (summary.lastTx.amt < 0 || summary.lastTx.desc === 'Đã trả lại tiền dư')) {
+        const undoLabel = summary.lastTx.amt > 0 ? 'Hoàn tác hoàn tiền' : 'Hoàn tác lần trả';
+        payButtons.push('<button type="button" data-undo-tx="' + summary.lastTx.id + '">' + undoLabel + '</button>');
+      }
+      if (summary.bal === 0) {
+        payButtons.push('<button type="button" class="danger-text" data-delete-person>Xoá tên</button>');
+      }
+
+      const paymentFoldHtml = createFoldHtml(
+        'pay:' + summary.name,
+        'Thanh toán',
+        '<div class="payment-area">' +
+          '<div class="actions" style="margin-top:0">' + payButtons.join('') + '</div>' +
+          '<div class="reminder-slot"></div>' +
+        '</div>'
+      );
+
+      const historyFoldHtml = createHistoryFoldHtml(summary.name, summary.history);
+
+      return (
+        '<article class="box debt-card" data-person="' + escapeHtml(summary.name) + '">' +
+          '<div class="debt-card-header">' +
+            handleHtml +
+            '<div class="debt-name-group">' +
+              '<span class="debt-name">' + escapeHtml(summary.name) + '</span>' +
+              overdueHtml +
+            '</div>' +
+            '<span class="' + balanceClass + '">' + balanceText + '</span>' +
+          '</div>' +
+          itemsFoldHtml +
+          paymentFoldHtml +
+          historyFoldHtml +
+        '</article>'
+      );
+    }
+
+    function renderAll() {
+      const summaries = database.people.map(calculatePersonSummary);
+      const totalOwed = summaries.reduce(function (sum, item) {
+        return sum + Math.max(0, item.bal);
+      }, 0);
+      const overduePeople = summaries.filter(function (item) {
+        return item.bal > 0 && item.days > 3;
+      });
+      const activeDebtors = summaries.filter(function (item) { return item.bal !== 0; });
+      const settledPeople = summaries.filter(function (item) { return item.bal === 0; });
+
+      // Cập nhật phần đầu trang
+      getElement('total-owed').textContent = formatMoney(totalOwed);
+
+      const overdueEl = getElement('overdue-status');
+      if (overduePeople.length > 0) {
+        overdueEl.hidden = false;
+        overdueEl.textContent = 'Quá 3 ngày: ' + overduePeople.map(function (p) { return p.name; }).join(', ');
+      } else {
+        overdueEl.hidden = true;
+        overdueEl.textContent = '';
+      }
+
+      // Cập nhật số lượng trên tab điện thoại
+      const debtTabBtn = document.querySelector('#tab-nav [data-tab="debt"]');
+      if (debtTabBtn) {
+        debtTabBtn.textContent = activeDebtors.length > 0
+          ? 'Sổ nợ (' + activeDebtors.length + ')'
+          : 'Sổ nợ';
+      }
+
+      // Cập nhật gợi ý tên & nút chọn nhanh
+      getElement('people-datalist').innerHTML = database.people.map(function (name) {
+        return '<option value="' + escapeHtml(name) + '">';
+      }).join('');
+      renderQuickPickChips();
+
+      // Vẽ danh sách người đang nợ
+      const activeHtml = activeDebtors.length > 0
+        ? '<div class="stack" id="active-debt-list">' + activeDebtors.map(createDebtorCardHtml).join('') + '</div>'
+        : '<div class="empty-state"><p><strong>Không còn ai nợ.</strong></p><p class="sub">Thêm khoản mới ở mục Ghi nợ để bắt đầu theo dõi.</p></div>';
+
+      // Vẽ mục Đã trả hết (nếu có)
+      const settledHtml = settledPeople.length > 0
+        ? '<div class="box" style="margin-top:12px">' +
+            createFoldHtml(
+              'settled-group',
+              'Đã trả hết (' + settledPeople.length + ')',
+              '<div class="settled-list">' + settledPeople.map(createDebtorCardHtml).join('') + '</div>'
+            ) +
+          '</div>'
+        : '';
+
+      getElement('debt-list').innerHTML = activeHtml + settledHtml;
+
+      renderDraftList();
+      renderDebtReport(summaries);
+    }
+
+    /** Chuyển các bản nháp cũ (dạng từng dòng rời) sang dạng mảng gom theo lần ghi */
+    function normalizeDraftList(rawDrafts) {
+      if (!Array.isArray(rawDrafts)) return [];
+      return rawDrafts.map(function (item) {
+        if (item && item.mode === 'split') {
+          return {
+            id: item.id || (Date.now() * 100 + (txSequence++ % 100)),
+            mode: 'split',
+            date: item.date || getTodayISO(),
+            names: typeof item.names === 'string' ? item.names : '',
+            total: item.total > 0 ? item.total : 0,
+            desc: typeof item.desc === 'string' ? item.desc : '',
+            includeMe: item.includeMe !== false,
+          };
+        }
+        if (item && item.mode === 'each' && Array.isArray(item.rows)) {
+          return {
+            id: item.id || (Date.now() * 100 + (txSequence++ % 100)),
+            mode: 'each',
+            date: item.date || getTodayISO(),
+            rows: item.rows.map(function (r) {
+              return {
+                who: typeof r.who === 'string' ? r.who : '',
+                amt: r.amt > 0 ? r.amt : 0,
+                desc: typeof r.desc === 'string' ? r.desc : '',
+              };
+            }),
+          };
+        }
+        // Tương thích bản nháp cũ 1 dòng
+        return {
+          id: (item && item.id) || (Date.now() * 100 + (txSequence++ % 100)),
+          mode: 'each',
+          date: (item && item.date) || getTodayISO(),
+          rows: [{
+            who: (item && item.who) || '',
+            amt: item && item.amt > 0 ? item.amt : 0,
+            desc: (item && item.desc) || '',
+          }],
+        };
+      });
+    }
+
+    /** Tính tổng tiền tạm của một mảng bản nháp */
+    function getDraftBatchTotal(draft) {
+      if (draft.mode === 'split') {
+        return draft.total > 0 ? draft.total : 0;
+      }
+      return (draft.rows || []).reduce(function (sum, row) {
+        return sum + (row.amt > 0 ? row.amt : 0);
+      }, 0);
+    }
+
+    /** Cập nhật số tiền tổng hiển thị ở tiêu đề khung Ghi nháp */
+    function updateDraftHeaderTotal() {
+      const totalEl = getElement('draft-header-total');
+      if (!totalEl) return;
+      const totalDraft = database.drafts.reduce(function (sum, draft) {
+        return sum + getDraftBatchTotal(draft);
+      }, 0);
+      totalEl.textContent = totalDraft > 0 ? ' · ' + formatMoney(totalDraft) : '';
+    }
+
+    /** Tạo chuỗi xem trước ngắn gọn cho bản nháp Chia đều */
+    function formatDraftSplitPreview(draft) {
+      const result = computeEqualSharesFromValues(draft.names, draft.total, draft.includeMe);
+      if (!result) return '';
+      const parts = result.names.map(function (name, idx) {
+        return escapeHtml(name) + ': ' + formatMoney(result.shares[idx]);
+      });
+      if (result.mine > 0) {
+        parts.push('Tôi: ' + formatMoney(result.mine));
+      }
+      return parts.join(' · ');
+    }
+
+    /** Kiểm tra và chuyển 1 bản nháp sang giao dịch thật; trả về chuỗi lỗi nếu chưa đủ thông tin */
+    function tryCommitDraftBatch(draft) {
+      const finalDate = draft.date || getTodayISO();
+
+      if (draft.mode === 'split') {
+        const result = computeEqualSharesFromValues(draft.names, draft.total, draft.includeMe);
+        if (!result) {
+          return 'Cần nhập tên và tổng tiền lớn hơn 0 để ghi thật';
+        }
+        const desc = (draft.desc || '').trim() || 'Chia đều';
+        result.names.forEach(function (name, index) {
+          addTransaction(findOrAddPerson(name), result.shares[index], desc, finalDate);
+        });
+        return '';
+      }
+
+      const filledRows = (draft.rows || []).filter(function (row) {
+        return normalizeName(row.who || '') || row.amt > 0 || (row.desc || '').trim();
+      });
+
+      if (filledRows.length === 0 || filledRows.some(function (row) { return !normalizeName(row.who || '') || row.amt <= 0; })) {
+        return 'Mỗi dòng có nhập cần đủ tên và số tiền lớn hơn 0';
+      }
+
+      for (const row of filledRows) {
+        addTransaction(
+          findOrAddPerson(row.who),
+          row.amt,
+          (row.desc || '').trim() || 'Đặt hộ',
+          finalDate
+        );
+      }
+      return '';
+    }
+
+    /** Vẽ khu vực Ghi nháp gồm các mảng gom theo từng lần ghi, ngăn nhau bằng nét đứt mảnh */
+    function renderDraftList() {
+      const container = getElement('draft-list');
+      if (!database.drafts.length) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const totalDraft = database.drafts.reduce(function (sum, draft) {
+        return sum + getDraftBatchTotal(draft);
+      }, 0);
+
+      const commitAllBtn = database.drafts.length > 1
+        ? '<button type="button" class="primary" data-commit-all-drafts>Ghi thật tất cả</button>'
+        : '';
+
+      const batchesHtml = database.drafts.map(function (draft) {
+        const label = draft.mode === 'split' ? 'Chia đều' : 'Ghi từng người';
+
+        let bodyHtml = '';
+        let extraBtn = '';
+
+        if (draft.mode === 'split') {
+          const totalStr = draft.total > 0 ? formatThousandsString(draft.total) : '';
+          const previewText = formatDraftSplitPreview(draft);
+          const selectedSet = new Set(parseUniqueNamesFromText(draft.names).map(function (n) {
+            return n.toLowerCase();
+          }));
+          const chipsHtml = database.people.length > 0
+            ? '<div class="quick-chips draft-quick-chips">' +
+                database.people.map(function (personName) {
+                  const isSelected = selectedSet.has(personName.toLowerCase());
+                  return (
+                    '<button type="button" data-draft-pick-person="' + escapeHtml(personName) + '"' +
+                    (isSelected ? ' class="is-selected"' : '') + '>' +
+                    escapeHtml(personName) +
+                    '</button>'
+                  );
+                }).join('') +
+              '</div>'
+            : '';
+
+          bodyHtml =
+            chipsHtml +
+            '<div class="draft-split-fields">' +
+              '<input class="draft-split-names" type="text" value="' + escapeHtml(draft.names || '') + '" placeholder="Tiên, Quang, Hà" aria-label="Tên mọi người">' +
+              '<input class="draft-split-total" type="text" inputmode="numeric" autocomplete="off" data-money-input value="' + totalStr + '" placeholder="Tổng tiền" aria-label="Tổng tiền (đồng)">' +
+              '<input class="draft-split-desc" type="text" value="' + escapeHtml(draft.desc || '') + '" placeholder="Nợ gì" aria-label="Nợ gì">' +
+            '</div>' +
+            '<label class="draft-split-me">' +
+              '<input class="draft-split-include-me" type="checkbox"' + (draft.includeMe ? ' checked' : '') + '>' +
+              '<span>Tính cả phần của tôi</span>' +
+            '</label>' +
+            '<div class="draft-split-preview" data-draft-preview>' + previewText + '</div>';
+        } else {
+          const rowsHtml = (draft.rows || []).map(function (row, rowIndex) {
+            const amountStr = row.amt > 0 ? formatThousandsString(row.amt) : '';
+            const removeRowBtn = draft.rows.length > 1
+              ? '<button type="button" class="btn-remove-draft-row" data-remove-draft-row="' + rowIndex + '" title="Xoá dòng" aria-label="Xoá dòng">×</button>'
+              : '';
+            return (
+              '<div class="draft-row" data-draft-row="' + rowIndex + '">' +
+                '<input class="draft-who" type="text" list="people-datalist" value="' + escapeHtml(row.who || '') + '" placeholder="Tên" aria-label="Tên">' +
+                '<input class="draft-amount" type="text" inputmode="numeric" autocomplete="off" data-money-input value="' + amountStr + '" placeholder="Đồng" aria-label="Số tiền (đồng)">' +
+                '<input class="draft-desc" type="text" value="' + escapeHtml(row.desc || '') + '" placeholder="Nợ gì" aria-label="Nợ gì">' +
+                removeRowBtn +
+              '</div>'
+            );
+          }).join('');
+          bodyHtml = '<div class="draft-rows">' + rowsHtml + '</div>';
+          extraBtn = '<button type="button" data-add-draft-row="' + draft.id + '">+ Thêm dòng</button>';
+        }
+
+        return (
+          '<div class="draft-batch" data-draft-id="' + draft.id + '">' +
+            '<div class="draft-batch-head">' +
+              '<span class="draft-batch-label">' + label + '</span>' +
+              '<input class="draft-date" type="date" value="' + escapeHtml(draft.date || getTodayISO()) + '" aria-label="Ngày ghi nợ">' +
+            '</div>' +
+            bodyHtml +
+            '<div class="draft-batch-actions">' +
+              extraBtn +
+              '<button type="button" class="primary" data-commit-draft="' + draft.id + '">Ghi thật</button>' +
+              '<button type="button" class="btn-delete-draft" data-remove-draft="' + draft.id + '" aria-label="Xoá bản nháp">×</button>' +
+            '</div>' +
+            '<p class="draft-error" role="alert" hidden></p>' +
+          '</div>'
+        );
+      }).join('');
+
+      container.innerHTML =
+        '<div class="box draft-box">' +
+          '<div class="draft-header">' +
+            '<span class="draft-title">Ghi nháp (' + database.drafts.length + ')' +
+              '<span class="draft-total" id="draft-header-total">' + (totalDraft > 0 ? ' · ' + formatMoney(totalDraft) : '') + '</span>' +
+            '</span>' +
+            commitAllBtn +
+          '</div>' +
+          '<div class="draft-items">' + batchesHtml + '</div>' +
+        '</div>';
+    }
+
+    /** Tạo nội dung tin nhắn báo cáo nợ tổng hợp cho danh sách người đã chọn */
+    function buildGroupReportMessage(selectedSummaries) {
+      if (selectedSummaries.length === 0) return '';
+
+      const lines = ['Tổng hợp tiền nợ:'];
+      let total = 0;
+
+      for (const summary of selectedSummaries) {
+        total += summary.bal;
+        const details = summary.open.map(function (item) {
+          const base = formatDayMonth(item.date) + ' ' + item.desc;
+          return summary.open.length > 1 ? base + ' ' + formatMoney(item.left) : base;
+        }).join(', ');
+
+        const suffix = details ? ' (' + details + ')' : '';
+        lines.push('- ' + summary.name + ': ' + formatMoney(summary.bal) + suffix);
+      }
+
+      if (selectedSummaries.length > 1) {
+        lines.push('Tổng cộng: ' + formatMoney(total));
+      }
+
+      if (database.bank && database.acc) {
+        const ownerSuffix = database.owner ? ' (' + database.owner + ')' : '';
+        lines.push('Chuyển khoản: ' + database.bank + ' - ' + database.acc + ownerSuffix);
+      }
+
+      return lines.join('\n');
+    }
+
+    /** Vẽ danh sách chọn người nợ (chỉ hiện ai còn nợ > 0) và cập nhật khung tin nhắn báo cáo */
+    function renderDebtReport(allSummaries) {
+      const summaries = allSummaries || database.people.map(calculatePersonSummary);
+      const debtors = summaries.filter(function (item) { return item.bal > 0; });
+
+      const controls = getElement('report-controls');
+      const emptyEl = getElement('report-empty');
+      const listEl = getElement('report-people-list');
+      const selectAllEl = getElement('report-select-all');
+      const messageEl = getElement('report-message');
+
+      // Dọn các tên đã trả hết khỏi danh sách bỏ tick
+      const debtorNameSet = new Set(debtors.map(function (d) { return d.name; }));
+      for (const name of Array.from(reportUncheckedNames)) {
+        if (!debtorNameSet.has(name)) {
+          reportUncheckedNames.delete(name);
+        }
+      }
+
+      if (debtors.length === 0) {
+        controls.hidden = true;
+        emptyEl.hidden = false;
+        messageEl.value = '';
+        reportHasCustomText = false;
+        return;
+      }
+
+      controls.hidden = false;
+      emptyEl.hidden = true;
+
+      listEl.innerHTML = debtors.map(function (summary) {
+        const checked = !reportUncheckedNames.has(summary.name);
+        return (
+          '<label class="report-person-row">' +
+            '<input type="checkbox" data-report-person="' + escapeHtml(summary.name) + '"' + (checked ? ' checked' : '') + '>' +
+            '<span class="report-person-name">' + escapeHtml(summary.name) + '</span>' +
+            '<span class="report-person-amount">' + formatMoney(summary.bal) + '</span>' +
+          '</label>'
+        );
+      }).join('');
+
+      const selected = debtors.filter(function (d) { return !reportUncheckedNames.has(d.name); });
+      selectAllEl.checked = selected.length === debtors.length;
+      selectAllEl.indeterminate = selected.length > 0 && selected.length < debtors.length;
+
+      if (!reportHasCustomText) {
+        messageEl.value = buildGroupReportMessage(selected);
+      }
+    }
+
+    /* ============================================================
+       5. CHUYỂN TAB VÀ XỬ LÝ GHI NỢ
+       ============================================================ */
+    function showTab(tabName) {
+      const buttons = getElement('tab-nav').children;
+      for (const button of buttons) {
+        button.classList.toggle('is-active', button.dataset.tab === tabName);
+      }
+      getElement('panel-add').hidden = tabName !== 'add';
+      getElement('panel-debt').hidden = tabName !== 'debt';
+    }
+
+    function finishSavingDebt() {
+      saveDatabase();
+      renderAll();
+      showTab('debt');
+      if (window.innerWidth < 900) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function handleSaveEach(asDraft) {
+      const errorEl = getElement('each-error');
+      const rows = Array.from(getElement('each-lines').children).map(function (row) {
+        return {
+          name: row.querySelector('.line-name').value.trim(),
+          amount: parseVndAmount(row.querySelector('.line-amount').value),
+          desc: row.querySelector('.line-desc').value.trim(),
+        };
+      }).filter(function (row) {
+        return row.name || row.amount > 0 || row.desc;
+      });
+
+      const date = getElement('date-each').value || getTodayISO();
+
+      if (asDraft) {
+        if (rows.length === 0) {
+          errorEl.textContent = 'Nhập ít nhất tên, số tiền hoặc nội dung để ghi nháp';
+          return;
+        }
+        database.drafts.push({
+          id: Date.now() * 100 + (txSequence++ % 100),
+          mode: 'each',
+          date: date,
+          rows: rows.map(function (row) {
+            return { who: row.name, amt: row.amount, desc: row.desc };
+          }),
+        });
+      } else {
+        if (rows.length === 0 || rows.some(function (row) { return !row.name || row.amount <= 0; })) {
+          errorEl.textContent = 'Mỗi dòng cần có tên và số tiền lớn hơn 0';
+          return;
+        }
+        for (const row of rows) {
+          addTransaction(findOrAddPerson(row.name), row.amount, row.desc || 'Đặt hộ', date);
+        }
+      }
+
+      errorEl.textContent = '';
+      getElement('each-lines').innerHTML = '';
+      addEachLineRow();
+      addEachLineRow();
+      finishSavingDebt();
+    }
+
+    function handleSaveSplitEvenly(asDraft) {
+      const preview = getElement('split-preview');
+      const date = getElement('date-split').value || getTodayISO();
+      const rawNames = getElement('split-names').value.trim();
+      const totalVnd = parseVndAmount(getElement('split-total').value);
+      const rawDesc = getElement('split-desc').value.trim();
+      const includeMe = getElement('split-include-me').checked;
+
+      if (asDraft) {
+        if (!rawNames && totalVnd <= 0 && !rawDesc) {
+          preview.className = 'error-text';
+          preview.textContent = 'Nhập ít nhất tên, số tiền hoặc nội dung để ghi nháp';
+          return;
+        }
+
+        database.drafts.push({
+          id: Date.now() * 100 + (txSequence++ % 100),
+          mode: 'split',
+          date: date,
+          names: rawNames,
+          total: totalVnd,
+          desc: rawDesc,
+          includeMe: includeMe,
+        });
+
+        getElement('split-names').value = '';
+        getElement('split-total').value = '';
+        getElement('split-desc').value = '';
+        renderSharePreview();
+        finishSavingDebt();
+        return;
+      }
+
+      const result = calculateEqualShares();
+      if (!result) {
+        preview.className = 'error-text';
+        preview.textContent = 'Nhập tên và tổng tiền';
+        return;
+      }
+
+      const desc = rawDesc || 'Chia đều';
+      result.names.forEach(function (name, index) {
+        const amount = result.shares[index];
+        if (amount > 0) {
+          addTransaction(findOrAddPerson(name), amount, desc, date);
+        }
+      });
+
+      getElement('split-names').value = '';
+      getElement('split-total').value = '';
+      getElement('split-desc').value = '';
+      renderSharePreview();
+      finishSavingDebt();
+    }
+
+    /* ============================================================
+       6. XỬ LÝ THANH TOÁN, XOÁ KHOẢN VÀ NHẮC NỢ
+       ============================================================ */
+    function handleDebtListClick(event) {
+      const button = event.target.closest('button');
+      if (!button) return;
+
+      const card = button.closest('[data-person]');
+      if (!card) return;
+
+      const name = card.dataset.person;
+      const summary = calculatePersonSummary(name);
+      const data = button.dataset;
+
+      // Trả hết nợ
+      if ('payFull' in data) {
+        addTransaction(name, -summary.bal, 'Đã trả', getTodayISO());
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Đã trả lại tiền dư cho người trả thừa
+      if ('refundOverpaid' in data && summary.bal < 0) {
+        addTransaction(name, -summary.bal, 'Đã trả lại tiền dư', getTodayISO());
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Trả một phần
+      if ('payPartial' in data) {
+        const input = card.querySelector('.partial-input');
+        const amount = parseVndAmount(input.value);
+        if (amount <= 0) return;
+        addTransaction(name, -amount, 'Trả một phần', getTodayISO());
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Mở form sửa nhanh 1 khoản nợ
+      if (data.editTx) {
+        editingTxId = Number(data.editTx);
+        renderAll();
+        const focusInput = document.querySelector('[data-edit-row="' + editingTxId + '"] .edit-amount');
+        if (focusInput) focusInput.focus();
+        return;
+      }
+
+      // Huỷ sửa
+      if ('cancelEdit' in data) {
+        editingTxId = null;
+        renderAll();
+        return;
+      }
+
+      // Lưu thay đổi khoản nợ đang sửa
+      if (data.saveEdit) {
+        const editId = Number(data.saveEdit);
+        const editRow = button.closest('[data-edit-row]');
+        if (!editRow) return;
+
+        const newDate = editRow.querySelector('.edit-date').value;
+        const newAmount = parseVndAmount(editRow.querySelector('.edit-amount').value);
+        const newDesc = editRow.querySelector('.edit-desc').value.trim();
+
+        if (newAmount <= 0 || !newDate) {
+          editRow.querySelector('.edit-amount').focus();
+          return;
+        }
+
+        const targetTx = database.tx.find(function (item) {
+          return item.id === editId;
+        });
+        if (targetTx) {
+          targetTx.date = newDate;
+          targetTx.amt = newAmount;
+          targetTx.desc = newDesc || 'Đặt hộ';
+        }
+        editingTxId = null;
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Xoá khoản ghi nhầm (bấm 2 lần để xác nhận) hoặc hoàn tác lần trả
+      if (data.removeTx || data.undoTx) {
+        if (data.removeTx && button.textContent === '×') {
+          button.textContent = 'Xoá?';
+          button.classList.add('is-confirming');
+          return;
+        }
+        const targetId = Number(data.removeTx || data.undoTx);
+        if (editingTxId === targetId) editingTxId = null;
+        database.tx = database.tx.filter(function (item) {
+          return item.id !== targetId;
+        });
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Xoá tên người đã trả hết (bấm 2 lần để xác nhận)
+      if ('deletePerson' in data) {
+        if (button.textContent === 'Xoá tên') {
+          button.textContent = 'Xoá?';
+          button.classList.add('is-confirming');
+          return;
+        }
+        database.people = database.people.filter(function (p) { return p !== name; });
+        database.tx = database.tx.filter(function (item) { return item.who !== name; });
+        openHistorySections.delete('hist:' + name);
+        closedSections.delete('items:' + name);
+        closedSections.delete('pay:' + name);
+        reportUncheckedNames.delete(name);
+        saveDatabase();
+        renderAll();
+        return;
+      }
+
+      // Hiện tin nhắn nhắc nợ và mã VietQR
+      if ('remind' in data) {
+        const slot = card.querySelector('.reminder-slot');
+        const qrUrl = buildVietQrUrl(summary);
+        const messageText = buildReminderMessage(summary, qrUrl);
+
+        slot.innerHTML =
+          '<div class="reminder-box">' +
+            '<pre>' + escapeHtml(messageText) + '</pre>' +
+            '<button type="button" class="copy-reminder-btn">Sao chép tin nhắn</button>' +
+            (qrUrl
+              ? '<img class="qr-image" src="' + escapeHtml(qrUrl) + '" alt="Mã VietQR" referrerpolicy="no-referrer">'
+              : '') +
+          '</div>';
+
+        const copyBtn = slot.querySelector('.copy-reminder-btn');
+        copyBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          navigator.clipboard.writeText(messageText).then(
+            function () { copyBtn.textContent = 'Đã sao chép'; },
+            function () { copyBtn.textContent = 'Hãy bôi đen để chép'; }
+          );
+        });
+
+        const qrImg = slot.querySelector('.qr-image');
+        if (qrImg) {
+          qrImg.addEventListener('error', function () {
+            qrImg.replaceWith(Object.assign(document.createElement('p'), {
+              className: 'text-muted',
+              style: 'font-size:0.85rem;margin:8px 0 0',
+              textContent: 'Không tải được ảnh mã VietQR. Kiểm tra lại mã ngân hàng và số tài khoản.',
+            }));
+          });
+        }
+      }
+    }
+
+    /* ============================================================
+       7. KÉO THẢ ĐỔI THỨ TỰ THẺ NỢ (CHUỘT VÀ CẢM ỨNG)
+       ============================================================ */
+    function setupDragAndDrop() {
+      const debtList = getElement('debt-list');
+
+      debtList.addEventListener('pointerdown', function (event) {
+        const handle = event.target.closest('.drag-handle');
+        if (!handle || (event.pointerType === 'mouse' && event.button !== 0)) return;
+
+        const card = handle.closest('.debt-card');
+        const activeList = getElement('active-debt-list');
+        if (!card || !activeList || card.parentElement !== activeList) return;
+
+        event.preventDefault();
+        let startY = event.clientY;
+        let lastY = event.clientY;
+
+        handle.setPointerCapture(event.pointerId);
+        card.classList.add('is-dragging');
+
+        function swapWithNeighbor(otherCard, isMovingDown) {
+          const cardOldTop = card.offsetTop;
+          const otherOldTop = otherCard.offsetTop;
+
+          if (isMovingDown) {
+            card.before(otherCard);
+          } else {
+            card.after(otherCard);
+          }
+
+          startY += card.offsetTop - cardOldTop;
+          otherCard.animate(
+            [
+              { transform: 'translateY(' + (otherOldTop - otherCard.offsetTop) + 'px)' },
+              { transform: 'none' },
+            ],
+            { duration: 180, easing: 'ease-out' }
+          );
+        }
+
+        function onPointerMove(moveEvent) {
+          const isMovingDown = moveEvent.clientY > lastY;
+          lastY = moveEvent.clientY;
+
+          const neighbor = isMovingDown ? card.nextElementSibling : card.previousElementSibling;
+          if (neighbor && neighbor.classList.contains('debt-card')) {
+            const neighborRect = neighbor.getBoundingClientRect();
+            const cardRect = card.getBoundingClientRect();
+            const midpoint = neighborRect.top + neighborRect.height / 2;
+
+            if (isMovingDown ? cardRect.bottom > midpoint : cardRect.top < midpoint) {
+              swapWithNeighbor(neighbor, isMovingDown);
+            }
+          }
+
+          card.style.transform = 'translateY(' + (moveEvent.clientY - startY) + 'px)';
+
+          // Tự động cuộn trang khi kéo gần mép trên hoặc dưới màn hình
+          if (moveEvent.clientY > window.innerHeight - 60) {
+            window.scrollBy(0, 10);
+            startY -= 10;
+          } else if (moveEvent.clientY < 60 && window.scrollY > 0) {
+            const beforeScroll = window.scrollY;
+            window.scrollBy(0, -10);
+            startY += beforeScroll - window.scrollY;
+          }
+        }
+
+        function onPointerUp() {
+          handle.removeEventListener('pointermove', onPointerMove);
+          handle.removeEventListener('pointerup', onPointerUp);
+          handle.removeEventListener('pointercancel', onPointerUp);
+
+          const currentTransform = card.style.transform || 'none';
+          card.style.transform = '';
+          card.classList.remove('is-dragging');
+          card.animate(
+            [{ transform: currentTransform }, { transform: 'none' }],
+            { duration: 150, easing: 'ease-out' }
+          );
+
+          // Lưu thứ tự mới của các thẻ đang nợ
+          const newActiveOrder = Array.from(activeList.querySelectorAll(':scope > .debt-card'))
+            .map(function (el) { return el.dataset.person; });
+
+          database.people = [
+            ...newActiveOrder,
+            ...database.people.filter(function (person) {
+              return !newActiveOrder.includes(person);
+            }),
+          ];
+          saveDatabase();
+        }
+
+        handle.addEventListener('pointermove', onPointerMove);
+        handle.addEventListener('pointerup', onPointerUp);
+        handle.addEventListener('pointercancel', onPointerUp);
+      });
+    }
+
+    /* ============================================================
+       8. SAO LƯU, KHÔI PHỤC VÀ THÔNG TIN NGÂN HÀNG
+       ============================================================ */
+    function setupBackupAndBankSettings() {
+      const bankFieldMap = [
+        { id: 'bank-code', key: 'bank' },
+        { id: 'bank-account', key: 'acc' },
+        { id: 'bank-owner', key: 'owner' },
+      ];
+
+      function syncBankInputs() {
+        for (const field of bankFieldMap) {
+          getElement(field.id).value = database[field.key] || '';
+        }
+      }
+
+      syncBankInputs();
+
+      for (const field of bankFieldMap) {
+        getElement(field.id).addEventListener('input', function (event) {
+          database[field.key] = event.target.value.trim();
+          saveDatabase();
+          if (!reportHasCustomText) {
+            renderDebtReport();
+          }
+        });
+      }
+
+      getElement('backup-button').addEventListener('click', function () {
+        const blob = new Blob([JSON.stringify(database, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'so-no-' + getTodayISO() + '.json';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      const restoreBtn = getElement('restore-button');
+      const restoreInput = getElement('restore-file-input');
+      const restoreConfirm = getElement('restore-confirm');
+
+      function clearPendingRestore() {
+        pendingRestoreData = null;
+        restoreConfirm.hidden = true;
+        restoreConfirm.innerHTML = '';
+      }
+
+      restoreBtn.addEventListener('click', function () {
+        restoreInput.click();
+      });
+
+      restoreInput.addEventListener('change', async function (event) {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!Array.isArray(parsed.people) || !Array.isArray(parsed.tx)) {
+            throw new Error('INVALID_FILE');
+          }
+          const normalizedDrafts = normalizeDraftList(parsed.drafts);
+          pendingRestoreData = {
+            people: parsed.people,
+            tx: parsed.tx,
+            drafts: normalizedDrafts,
+            bank: parsed.bank || '',
+            acc: parsed.acc || '',
+            owner: parsed.owner || '',
+          };
+          restoreBtn.textContent = 'Khôi phục từ file';
+          restoreConfirm.innerHTML =
+            '<p>Ghi đè dữ liệu hiện tại bằng file này? (' +
+              pendingRestoreData.people.length + ' người · ' +
+              pendingRestoreData.tx.length + ' giao dịch · ' +
+              pendingRestoreData.drafts.length + ' bản nháp)</p>' +
+            '<div class="restore-confirm-actions">' +
+              '<button type="button" class="btn-confirm-restore" data-confirm-restore>Xác nhận khôi phục</button>' +
+              '<button type="button" data-cancel-restore>Huỷ</button>' +
+            '</div>';
+          restoreConfirm.hidden = false;
+        } catch (error) {
+          clearPendingRestore();
+          restoreBtn.textContent = 'File không hợp lệ';
+        }
+      });
+
+      restoreConfirm.addEventListener('click', function (event) {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if ('cancelRestore' in button.dataset) {
+          clearPendingRestore();
+          restoreBtn.textContent = 'Khôi phục từ file';
+          return;
+        }
+        if ('confirmRestore' in button.dataset && pendingRestoreData) {
+          database = pendingRestoreData;
+          clearPendingRestore();
+          editingTxId = null;
+          openHistorySections.clear();
+          closedSections.clear();
+          reportUncheckedNames.clear();
+          reportHasCustomText = false;
+          saveDatabase();
+          syncBankInputs();
+          renderAll();
+          restoreBtn.textContent = 'Đã khôi phục';
+        }
+      });
+    }
+
+    /* ============================================================
+       9. KHỞI ĐỘNG ỨNG DỤNG
+       ============================================================ */
+    function initApp() {
+      initTheme();
+      loadDatabase();
+
+      // Đổi sáng / tối
+      getElement('theme-toggle').addEventListener('click', function () {
+        applyTheme(getCurrentTheme() === 'dark' ? 'light' : 'dark');
+      });
+
+      // Chuyển tab trên điện thoại
+      getElement('tab-nav').addEventListener('click', function (event) {
+        const tab = event.target.dataset.tab;
+        if (tab) showTab(tab);
+      });
+
+      // Nút "Nay" đặt lại ngày hôm nay
+      getElement('panel-add').addEventListener('click', function (event) {
+        const targetId = event.target.dataset.setToday;
+        if (targetId) {
+          getElement(targetId).value = getTodayISO();
+        }
+        if (event.target.closest('[data-remove-line]')) {
+          const linesContainer = getElement('each-lines');
+          if (linesContainer.children.length > 1) {
+            event.target.closest('.entry-line').remove();
+          }
+        }
+      });
+
+      // Nút thêm dòng, ghi nháp & ghi nợ ở mục Ghi từng người
+      getElement('add-line-button').addEventListener('click', addEachLineRow);
+      getElement('draft-each-button').addEventListener('click', function () {
+        handleSaveEach(true);
+      });
+      getElement('save-each-button').addEventListener('click', function () {
+        handleSaveEach(false);
+      });
+
+      // Chọn nhanh tên người ở mục chia đều
+      getElement('quick-chips').addEventListener('click', function (event) {
+        const name = event.target.dataset.pickPerson;
+        if (!name) return;
+
+        const currentNames = parseSplitNames();
+        const exists = currentNames.some(function (n) {
+          return n.toLowerCase() === name.toLowerCase();
+        });
+
+        const nextNames = exists
+          ? currentNames.filter(function (n) { return n.toLowerCase() !== name.toLowerCase(); })
+          : [...currentNames, name];
+
+        getElement('split-names').value = nextNames.join(', ');
+        renderQuickPickChips();
+        renderSharePreview();
+      });
+
+      for (const id of ['split-names', 'split-total', 'split-include-me']) {
+        getElement(id).addEventListener('input', function () {
+          renderQuickPickChips();
+          renderSharePreview();
+        });
+      }
+      getElement('draft-split-button').addEventListener('click', function () {
+        handleSaveSplitEvenly(true);
+      });
+      getElement('save-split-button').addEventListener('click', function () {
+        handleSaveSplitEvenly(false);
+      });
+
+      // Xử lý mục Ghi nháp theo từng mảng (sửa trực tiếp, thêm/xoá dòng, ghi thật cả mảng hoặc tất cả)
+      const draftList = getElement('draft-list');
+      draftList.addEventListener('input', function (event) {
+        const batchEl = event.target.closest('[data-draft-id]');
+        if (!batchEl) return;
+        const draftId = Number(batchEl.dataset.draftId);
+        const draft = database.drafts.find(function (d) { return d.id === draftId; });
+        if (!draft) return;
+
+        if (draft.mode === 'split') {
+          if (event.target.classList.contains('draft-split-names')) {
+            draft.names = event.target.value;
+            const selectedSet = new Set(parseUniqueNamesFromText(draft.names).map(function (n) {
+              return n.toLowerCase();
+            }));
+            batchEl.querySelectorAll('[data-draft-pick-person]').forEach(function (chip) {
+              chip.classList.toggle('is-selected', selectedSet.has(chip.dataset.draftPickPerson.toLowerCase()));
+            });
+          } else if (event.target.classList.contains('draft-split-total')) {
+            draft.total = parseVndAmount(event.target.value);
+            updateDraftHeaderTotal();
+          } else if (event.target.classList.contains('draft-split-desc')) {
+            draft.desc = event.target.value;
+          } else {
+            return;
+          }
+          const previewEl = batchEl.querySelector('[data-draft-preview]');
+          if (previewEl) previewEl.textContent = formatDraftSplitPreview(draft);
+        } else {
+          const rowEl = event.target.closest('[data-draft-row]');
+          if (!rowEl) return;
+          const rowIdx = Number(rowEl.dataset.draftRow);
+          const row = draft.rows && draft.rows[rowIdx];
+          if (!row) return;
+
+          if (event.target.classList.contains('draft-who')) {
+            row.who = event.target.value;
+          } else if (event.target.classList.contains('draft-amount')) {
+            row.amt = parseVndAmount(event.target.value);
+            updateDraftHeaderTotal();
+          } else if (event.target.classList.contains('draft-desc')) {
+            row.desc = event.target.value;
+          } else {
+            return;
+          }
+        }
+
+        const errorEl = batchEl.querySelector('.draft-error');
+        if (errorEl) {
+          errorEl.hidden = true;
+          errorEl.textContent = '';
+        }
+        saveDatabase();
+      });
+
+      draftList.addEventListener('change', function (event) {
+        const batchEl = event.target.closest('[data-draft-id]');
+        if (!batchEl) return;
+        const draftId = Number(batchEl.dataset.draftId);
+        const draft = database.drafts.find(function (d) { return d.id === draftId; });
+        if (!draft) return;
+
+        if (event.target.classList.contains('draft-date') && event.target.value) {
+          draft.date = event.target.value;
+          saveDatabase();
+        } else if (event.target.classList.contains('draft-split-include-me')) {
+          draft.includeMe = event.target.checked;
+          const previewEl = batchEl.querySelector('[data-draft-preview]');
+          if (previewEl) previewEl.textContent = formatDraftSplitPreview(draft);
+          saveDatabase();
+        }
+      });
+
+      draftList.addEventListener('click', function (event) {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const data = button.dataset;
+
+        if (data.draftPickPerson) {
+          const batchEl = button.closest('[data-draft-id]');
+          if (!batchEl) return;
+          const draftId = Number(batchEl.dataset.draftId);
+          const draft = database.drafts.find(function (d) { return d.id === draftId; });
+          if (!draft || draft.mode !== 'split') return;
+
+          const pickedName = data.draftPickPerson;
+          const currentNames = parseUniqueNamesFromText(draft.names);
+          const exists = currentNames.some(function (n) {
+            return n.toLowerCase() === pickedName.toLowerCase();
+          });
+          const nextNames = exists
+            ? currentNames.filter(function (n) { return n.toLowerCase() !== pickedName.toLowerCase(); })
+            : [...currentNames, pickedName];
+
+          draft.names = nextNames.join(', ');
+          const namesInput = batchEl.querySelector('.draft-split-names');
+          if (namesInput) namesInput.value = draft.names;
+
+          const selectedSet = new Set(nextNames.map(function (n) { return n.toLowerCase(); }));
+          batchEl.querySelectorAll('[data-draft-pick-person]').forEach(function (chip) {
+            chip.classList.toggle('is-selected', selectedSet.has(chip.dataset.draftPickPerson.toLowerCase()));
+          });
+
+          const previewEl = batchEl.querySelector('[data-draft-preview]');
+          if (previewEl) previewEl.textContent = formatDraftSplitPreview(draft);
+
+          const errorEl = batchEl.querySelector('.draft-error');
+          if (errorEl) {
+            errorEl.hidden = true;
+            errorEl.textContent = '';
+          }
+          saveDatabase();
+          return;
+        }
+
+        if (data.addDraftRow) {
+          const draftId = Number(data.addDraftRow);
+          const draft = database.drafts.find(function (d) { return d.id === draftId; });
+          if (draft && draft.mode === 'each') {
+            draft.rows.push({ who: '', amt: 0, desc: '' });
+            saveDatabase();
+            renderDraftList();
+          }
+          return;
+        }
+
+        if (data.removeDraftRow !== undefined) {
+          const batchEl = button.closest('[data-draft-id]');
+          if (!batchEl) return;
+          const draftId = Number(batchEl.dataset.draftId);
+          const draft = database.drafts.find(function (d) { return d.id === draftId; });
+          if (draft && draft.mode === 'each' && draft.rows.length > 1) {
+            draft.rows.splice(Number(data.removeDraftRow), 1);
+            saveDatabase();
+            renderDraftList();
+          }
+          return;
+        }
+
+        if ('commitAllDrafts' in data) {
+          const remaining = [];
+          const errorMap = new Map();
+          for (const draft of database.drafts) {
+            const err = tryCommitDraftBatch(draft);
+            if (err) {
+              remaining.push(draft);
+              errorMap.set(draft.id, err);
+            }
+          }
+          database.drafts = remaining;
+          saveDatabase();
+          renderAll();
+
+          for (const [id, err] of errorMap.entries()) {
+            const el = draftList.querySelector('[data-draft-id="' + id + '"] .draft-error');
+            if (el) {
+              el.textContent = err;
+              el.hidden = false;
+            }
+          }
+          return;
+        }
+
+        if (data.commitDraft) {
+          const draftId = Number(data.commitDraft);
+          const index = database.drafts.findIndex(function (d) { return d.id === draftId; });
+          if (index === -1) return;
+          const draft = database.drafts[index];
+          const err = tryCommitDraftBatch(draft);
+
+          if (err) {
+            const batchEl = button.closest('[data-draft-id]');
+            const errorEl = batchEl.querySelector('.draft-error');
+            errorEl.textContent = err;
+            errorEl.hidden = false;
+            return;
+          }
+
+          database.drafts.splice(index, 1);
+          saveDatabase();
+          renderAll();
+          return;
+        }
+
+        if (data.removeDraft) {
+          if (button.textContent === '×') {
+            button.textContent = 'Xoá?';
+            button.classList.add('is-confirming');
+            return;
+          }
+          const draftId = Number(data.removeDraft);
+          database.drafts = database.drafts.filter(function (d) { return d.id !== draftId; });
+          saveDatabase();
+          renderAll();
+        }
+      });
+
+      // Ghi nhớ trạng thái mở/đóng của các mục chi tiết nợ, thanh toán và lịch sử
+      const debtList = getElement('debt-list');
+      debtList.addEventListener('toggle', function (event) {
+        const historyKey = event.target.dataset.historyKey;
+        if (historyKey) {
+          if (event.target.open) {
+            openHistorySections.add(historyKey);
+          } else {
+            openHistorySections.delete(historyKey);
+          }
+          return;
+        }
+        const key = event.target.dataset.foldKey;
+        if (!key) return;
+        if (event.target.open) {
+          closedSections.delete(key);
+        } else {
+          closedSections.add(key);
+        }
+      }, true);
+
+      debtList.addEventListener('click', handleDebtListClick);
+
+      // Hỗ trợ nhấn Enter để lưu hoặc Esc để huỷ khi đang sửa khoản nợ
+      debtList.addEventListener('keydown', function (event) {
+        const editRow = event.target.closest('[data-edit-row]');
+        if (!editRow) return;
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          const saveBtn = editRow.querySelector('[data-save-edit]');
+          if (saveBtn) saveBtn.click();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          editingTxId = null;
+          renderAll();
+        }
+      });
+
+      // Tự động thêm dấu chấm phân cách nghìn cho mọi ô nhập tiền (chạy trước các handler khác)
+      document.addEventListener('input', function (event) {
+        if (event.target && event.target.matches('[data-money-input]')) {
+          applyLiveMoneyFormatting(event.target);
+        }
+      }, true);
+
+      // Xử lý mục Báo cáo nợ (chọn tất cả, chọn từng người, sửa tin nhắn, sao chép)
+      const reportSelectAll = getElement('report-select-all');
+      const reportList = getElement('report-people-list');
+      const reportMessage = getElement('report-message');
+      const reportCopyBtn = getElement('report-copy-button');
+      const reportResetBtn = getElement('report-reset-button');
+
+      reportSelectAll.addEventListener('change', function () {
+        const debtors = database.people.map(calculatePersonSummary).filter(function (s) {
+          return s.bal > 0;
+        });
+        if (reportSelectAll.checked) {
+          reportUncheckedNames.clear();
+        } else {
+          for (const d of debtors) {
+            reportUncheckedNames.add(d.name);
+          }
+        }
+        reportHasCustomText = false;
+        renderDebtReport();
+      });
+
+      reportList.addEventListener('change', function (event) {
+        const name = event.target.dataset.reportPerson;
+        if (!name) return;
+        if (event.target.checked) {
+          reportUncheckedNames.delete(name);
+        } else {
+          reportUncheckedNames.add(name);
+        }
+        reportHasCustomText = false;
+        renderDebtReport();
+      });
+
+      reportMessage.addEventListener('input', function () {
+        reportHasCustomText = true;
+      });
+
+      reportResetBtn.addEventListener('click', function () {
+        reportHasCustomText = false;
+        renderDebtReport();
+        reportCopyBtn.textContent = 'Sao chép tin nhắn';
+      });
+
+      reportCopyBtn.addEventListener('click', function () {
+        const text = reportMessage.value.trim();
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(
+          function () {
+            reportCopyBtn.textContent = 'Đã sao chép';
+            setTimeout(function () { reportCopyBtn.textContent = 'Sao chép tin nhắn'; }, 2000);
+          },
+          function () {
+            reportCopyBtn.textContent = 'Hãy bôi đen để chép';
+          }
+        );
+      });
+
+      setupDragAndDrop();
+      setupBackupAndBankSettings();
+
+      // Đặt giá trị mặc định ban đầu
+      getElement('date-each').value = getTodayISO();
+      getElement('date-split').value = getTodayISO();
+      addEachLineRow();
+      addEachLineRow();
+      renderAll();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>

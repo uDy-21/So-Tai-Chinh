@@ -1,0 +1,3959 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sổ chi tiêu</title>
+    <meta
+      name="claude:search"
+      content="Sổ chi tiêu cá nhân ghi bút toán kép bằng câu lệnh tiếng Việt như “ăn 50 tiền mặt”. Có bảng cân đối kế toán, xem giao dịch theo từng ngày, giao dịch nhiều dòng, tự thêm tài khoản và mục. Giống một app quản lý chi tiêu hoặc sổ kế toán cá nhân."
+    />
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --card: #fff;
+        --tx: #1c1c1a;
+        --mu: #76746d;
+        --ln: #e4e2db;
+        --ac: #0f7b6c;
+        --acx: #fff;
+        --neg: #c0392b;
+        --pos: #1e8449;
+        --warn: #b45309;
+        --warn-bg: rgba(217, 119, 6, 0.12);
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      :root[data-theme="dark"] {
+        --bg: #161614; --card: #222220; --tx: #eeede8; --mu: #9a988f;
+        --ln: #333330; --ac: #2bb5a0; --acx: #08201c; --neg: #ef6b5b; --pos: #52c07e;
+        --warn: #fbbf24; --warn-bg: rgba(251, 191, 36, 0.14);
+        color-scheme: dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #161614;
+          --card: #222220;
+          --tx: #eeede8;
+          --mu: #9a988f;
+          --ln: #333330;
+          --ac: #2bb5a0;
+          --acx: #08201c;
+          --neg: #ef6b5b;
+          --pos: #52c07e;
+          --warn: #fbbf24;
+          --warn-bg: rgba(251, 191, 36, 0.14);
+          color-scheme: dark;
+        }
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--tx);
+        font:
+          15px/1.45 Arial,
+          Helvetica,
+          sans-serif;
+      }
+      .w {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 14px 14px 40px;
+      }
+      h1 {
+        font-size: 19px;
+        margin: 4px 0 2px;
+      }
+      .sub {
+        color: var(--mu);
+        font-size: 12.5px;
+        margin-bottom: 12px;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 12px;
+        max-width: 480px;
+      }
+      .tabs button {
+        flex: 1;
+        padding: 9px 0;
+        border: 1px solid var(--ln);
+        background: var(--card);
+        color: var(--tx);
+        border-radius: 10px;
+        font: inherit;
+        font-weight: 600;
+      }
+      .tabs button.on {
+        background: var(--ac);
+        color: var(--acx);
+        border-color: var(--ac);
+      }
+      .g {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0 14px;
+      }
+      @media (min-width: 820px) {
+        .g {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          align-items: start;
+        }
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--ln);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        font-size: 16px;
+        padding: 11px;
+        border: 1px solid var(--ln);
+        border-radius: 10px;
+        background: var(--bg);
+        color: var(--tx);
+        font: inherit;
+        min-width: 0;
+      }
+      textarea {
+        min-height: 110px;
+        resize: vertical;
+        line-height: 1.5;
+      }
+      .big {
+        font-size: 17px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .row .sm {
+        flex: 0 0 110px;
+      }
+      .row .xs {
+        flex: 0 0 44px;
+        padding: 11px 0;
+      }
+      .btn {
+        padding: 11px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--ln);
+        background: var(--card);
+        color: var(--tx);
+        font: inherit;
+        font-weight: 600;
+      }
+      .btn {
+        min-height: 44px;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+      }
+      .x {
+        min-height: 36px;
+      }
+      @media (max-width: 600px) {
+        .chips {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          padding-bottom: 4px;
+        }
+        .chip {
+          white-space: nowrap;
+        }
+        .w {
+          padding: 10px 10px 40px;
+        }
+      }
+      .btn.p {
+        background: var(--ac);
+        color: var(--acx);
+        border-color: var(--ac);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .chip {
+        padding: 6px 10px;
+        border-radius: 99px;
+        border: 1px solid var(--ln);
+        font-size: 13px;
+        background: var(--bg);
+        color: var(--tx);
+      }
+      .ni { background: none; border: 0; padding: 0 4px; font: inherit; color: inherit; opacity: 0.6; cursor: pointer; }
+      .ni.has { opacity: 1; color: var(--ac); }
+      #tip { position: absolute; z-index: 20; width: min(260px, calc(100vw - 16px)); box-sizing: border-box; padding: 10px; border: 1px solid var(--ac); border-radius: 10px; background: var(--card); color: var(--tx); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
+      #tip[hidden] { display: none; }
+      #tip textarea { width: 100%; box-sizing: border-box; margin-top: 6px; font: inherit; resize: vertical; }
+      .aw { color: var(--neg); font-size: 12px; font-style: italic; padding: 0 0 6px 34px; }
+      .ar { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+      .ar .an { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .ar .ef { flex: 1; min-width: 0; display: grid; gap: 6px; }
+      .ar input { width: 100%; min-width: 0; box-sizing: border-box; }
+      .ar.on { opacity: 0.5; }
+      .dg { cursor: grab; touch-action: none; user-select: none; padding: 4px 8px; }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px 4px 3px 10px;
+        border-radius: 99px;
+        border: 1px solid var(--ln);
+        background: var(--bg);
+        font-size: 13.5px;
+        margin: 0 6px 6px 0;
+      }
+      .sent {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .err {
+        color: var(--neg);
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      td {
+        padding: 5px 0;
+        border-top: 1px solid var(--ln);
+      }
+      td:last-child {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      #bal td {
+        padding: 3px 0;
+      }
+      .neg {
+        color: var(--neg);
+      }
+      .pos {
+        color: var(--pos);
+      }
+      .mu {
+        color: var(--mu);
+        font-size: 12.5px;
+      }
+      .sec {
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px;
+        gap: 8px;
+      }
+      .z {
+        opacity: 0.45;
+      }
+      .hide {
+        display: none;
+      }
+      .e {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 9px 0;
+        border-top: 1px solid var(--ln);
+      }
+      .e .b {
+        flex: 1;
+      }
+      .x {
+        border: 0;
+        background: none;
+        color: var(--mu);
+        font: inherit;
+        font-size: 13px;
+        padding: 4px 6px;
+      }
+      .ok {
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 13.5px;
+        margin-bottom: 12px;
+        background: var(--card);
+        border: 1px solid var(--ln);
+      }
+      details summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .gt {
+        font-weight: 700;
+        margin: 6px 0;
+      }
+      #set {
+        max-width: 640px;
+      }
+      .t {
+        font-weight: 600;
+      }
+      .n {
+        flex: 0 0 20px;
+        height: 20px;
+        border-radius: 99px;
+        background: var(--bg);
+        border: 1px solid var(--ln);
+        color: var(--mu);
+        font-size: 11.5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 1px;
+      }
+      .amt {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        text-align: right;
+        font-size: 15.5px;
+      }
+      .sum {
+        display: flex;
+        gap: 16px;
+        font-size: 13.5px;
+        margin: 0 0 4px;
+        padding-bottom: 6px;
+      }
+      .hero {
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        font-variant-numeric: tabular-nums;
+        margin: 2px 0 4px;
+      }
+      .hero .mu {
+        font-weight: 400;
+      }
+      .dw { position: relative; display: block; flex: 1; min-width: 0; }
+      .dw input { width: 100%; box-sizing: border-box; color: transparent !important; }
+      .dw input::-webkit-datetime-edit, .dw input::-webkit-date-and-time-value { opacity: 0; }
+      .dl { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--tx); }
+      .hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      .hold::before { content: ""; position: absolute; inset: 0; background: var(--neg); opacity: 0.45; transform: scaleX(0); transform-origin: left; }
+      .hold.go::before { transform: scaleX(1); transition: transform 3s linear; }
+      .hold span { position: relative; pointer-events: none; }
+      .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      .hd-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 0 auto; }
+      .auth-actions { display:flex; gap:7px; align-items:center; flex:0 0 auto; }
+      .auth-actions .btn { min-height:38px; padding:8px 12px; font-size:13px; cursor:pointer; }
+      .theme-switch { display:inline-flex; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+      .theme-switch input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+      .theme-track { position:relative; width:46px; height:24px; border-radius:999px; background:var(--card); border:1px solid var(--ln); display:flex; align-items:center; justify-content:space-between; padding:0 5px; transition:border-color .2s; }
+      .theme-switch:hover .theme-track { border-color:var(--ac); }
+      .theme-switch input:focus-visible + .theme-track { outline:2px solid var(--ac); outline-offset:2px; }
+      .theme-track svg { width:11px; height:11px; z-index:1; transition:color .2s, opacity .2s; }
+      .theme-track .sun { color:#fff; }
+      .theme-track .moon { color:var(--mu); opacity:.6; }
+      .theme-thumb { position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#f59e0b; box-shadow:0 1px 3px rgba(0,0,0,.22); transition:transform .2s, background-color .2s; }
+      .theme-switch input:checked + .theme-track .theme-thumb { transform:translateX(22px); background:var(--ac); }
+      .theme-switch input:checked + .theme-track .sun { color:var(--mu); opacity:.55; }
+      .theme-switch input:checked + .theme-track .moon { color:var(--acx); opacity:1; }
+      .user-menu { position:relative; }
+      .auth-user { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--tx); font:inherit; font-size:13px; font-weight:600; background:none; border:1px solid transparent; border-radius:8px; padding:6px 8px; cursor:pointer; }
+      .auth-user:hover, .auth-user[aria-expanded="true"] { border-color:var(--ln); background:var(--card); }
+      .user-dd { position:absolute; top:calc(100% + 4px); right:0; z-index:40; min-width:150px; padding:4px; background:var(--card); border:1px solid var(--ln); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+      .user-dd button { display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:7px; background:none; color:var(--tx); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; }
+      .user-dd button:hover { background:var(--bg); color:var(--ac); }
+      .auth-backdrop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.48); }
+      .auth-backdrop.hide { display:none; }
+      .auth-box { width:min(410px,100%); background:var(--card); color:var(--tx); border:1px solid var(--ln); border-radius:16px; padding:20px; box-shadow:0 18px 55px rgba(0,0,0,.25); }
+      .auth-box h2 { font-size:19px; margin:0 0 5px; }
+      .auth-box input { margin-top:10px; }
+      .auth-box .btn { width:100%; margin-top:10px; }
+      .auth-switch { border:0; background:none; color:var(--ac); padding:12px 0 0; font:inherit; cursor:pointer; }
+      .auth-error { color:var(--neg); font-size:13px; margin-top:9px; min-height:18px; }
+      .auth-error.pos { color:var(--pos); }
+      #sb { position: relative; flex: 0 0 auto; }
+      .fbtn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--ac); background: none; color: var(--ac); font-size: 18px; cursor: pointer; position: relative; }
+      .fbtn.on::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--ac); }
+      .bal-hd { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+      .eye-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border:1px solid var(--ln); border-radius:8px; background:var(--bg); color:var(--mu); cursor:pointer; flex:0 0 auto; }
+      .eye-btn:hover { color:var(--ac); border-color:var(--ac); }
+      .pop { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(440px, calc(100vw - 24px)); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 14px; border: 1px solid var(--ln); border-radius: 14px; background: var(--card); color: var(--tx); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+      .pop.hide { display: none; }
+      .pop a { color: var(--ac); }
+      .srow { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--ln); padding: 8px 0; font: inherit; color: inherit; cursor: pointer; }
+      .srow .mu { display: block; font-size: 12px; }
+      .ac-box { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+      .ac-box.hide { display:none; }
+      .ac-chip { padding:4px 9px; border-radius:99px; border:1px dashed var(--ac); background:var(--card); color:var(--tx); font:inherit; font-size:12.5px; cursor:pointer; }
+      .ac-chip small { color:var(--mu); margin-left:4px; font-size:11px; }
+      .ac-chip:hover { background:var(--bg); }
+      .ex-lbl { font-size:12px; color:var(--mu); align-self:center; white-space:nowrap; }
+      .chip { cursor:pointer; }
+      #stat .kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+      @media (max-width:600px) { #stat .kpis { grid-template-columns:1fr; gap:8px; } }
+      .kpi { background:var(--card); border:1px solid var(--ln); border-radius:12px; padding:12px; }
+      .kpi .kv { font-size:21px; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0; }
+      .bar-row { margin:9px 0; cursor:pointer; }
+      .bar-row.noclick { cursor:default; }
+      .bar-hd { display:flex; justify-content:space-between; gap:8px; font-size:13.5px; align-items:baseline; }
+      .bar-hd .bv { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+      .bar-tr { height:7px; border-radius:99px; background:var(--bg); overflow:hidden; margin-top:4px; border:1px solid var(--ln); }
+      .bar-fl { height:100%; border-radius:99px; transition:width .25s ease; }
+      .bar-fl.ex { background:var(--neg); }
+      .bar-fl.in { background:var(--pos); }
+      .bar-fl.ac { background:var(--ac); }
+      .bar-fl.mu { background:var(--mu); opacity:.55; }
+      .stat-nav { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+      .stat-nav-main { display:flex; align-items:center; gap:6px; flex:1 1 230px; max-width:295px; }
+      .stat-nav .sm-t { flex:1; text-align:center; font-weight:700; font-size:15.5px; white-space:nowrap; }
+      .stat-nav .sm-t small { display:block; font-weight:400; font-size:11px; color:var(--mu); }
+      .stat-nav .btn { min-height:38px; padding:0 11px; }
+      .seg-tabs { display:inline-flex; border:1px solid var(--ln); border-radius:10px; overflow:hidden; background:var(--card); }
+      .seg-tabs button { border:0; background:none; color:var(--tx); font:inherit; font-size:13px; font-weight:600; padding:0 12px; min-height:38px; cursor:pointer; }
+      .seg-tabs button + button { border-left:1px solid var(--ln); }
+      .seg-tabs button.on { background:var(--ac); color:var(--acx); }
+      .stat-range { display:inline-flex; align-items:center; gap:5px; flex:0 1 auto; }
+      .stat-range .dw { flex:0 0 128px; }
+      .stat-range input[type="date"] { height:38px; padding:0 8px; font-size:13px; background:var(--card); border-radius:10px; }
+      .stat-range .dl { left:9px; font-size:13px; font-variant-numeric:tabular-nums; }
+      .stat-range .stat-sep { color:var(--mu); font-size:13px; user-select:none; }
+      .stat-range .stat-go { min-height:38px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; white-space:nowrap; }
+      .stat-range .stat-dl { min-height:38px; width:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex:0 0 38px; }
+      .stat-range .stat-dl svg { display:block; }
+      .stat-msg { font-size:12.5px; color:var(--mu); margin:-4px 0 8px; }
+      .stat-msg.err { color:var(--neg); }
+      .stat-msg.ok { color:var(--pos); }
+      @media (max-width:640px) { .stat-range { width:100%; flex-wrap:wrap; } .stat-range .dw { flex:1 1 120px; } .stat-range .stat-go { flex:1 1 auto; } }
+      .stat-grid { display:grid; grid-template-columns:1fr; gap:0 14px; }
+      @media (min-width:820px) { .stat-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; } }
+      .st-tbl { font-size:13.5px; }
+      .st-tbl th { text-align:left; font-weight:600; color:var(--mu); font-size:12px; padding:0 0 5px; }
+      .st-tbl th:not(:first-child), .st-tbl td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; padding-left:8px; }
+      #sy.sy-warn { color:var(--warn); background:var(--warn-bg); border:1px solid var(--warn); border-radius:9px; padding:6px 10px; font-weight:600; font-size:13px; }
+      #sy.sy-err { color:var(--neg); background:rgba(239,83,80,.1); border:1px solid var(--neg); border-radius:9px; padding:6px 10px; font-weight:600; font-size:13px; }
+    </style>
+  </head>
+  <body>
+    <div class="w">
+      <div class="hd">
+        <div>
+          <h1>Sổ chi tiêu</h1>
+          <div class="sub">
+          Đơn vị: nghìn đồng
+          </div>
+        </div>
+        <div class="hd-right">
+          <div class="auth-actions" id="authActions">
+            <button class="btn" id="openLogin" type="button">Đăng nhập</button>
+            <button class="btn p" id="openRegister" type="button">Đăng ký</button>
+          </div>
+          <label class="theme-switch" title="Chuyển giao diện Sáng / Tối">
+            <input type="checkbox" id="themeToggle" role="switch" aria-label="Chuyển giao diện tối" />
+            <span class="theme-track" aria-hidden="true">
+              <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+              <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              <span class="theme-thumb"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="mu" id="sy" style="margin: 2px 0 10px"></div>
+      <div class="tabs">
+        <button data-t="in" class="on">Sổ</button><button data-t="stat">Thống kê</button><button data-t="set">Cài đặt</button>
+        <div id="sb">
+          <button type="button" class="fbtn" id="sf0" aria-label="Tìm giao dịch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+          <div id="sf" class="pop hide">
+            <div class="row"><b style="flex:1;font-size:16px">Tìm giao dịch</b><button type="button" class="x" id="sfx" style="flex:0 0 auto;margin-left:auto">✕</button></div>
+            <div class="row" style="margin-top:10px">
+              <label class="mu">Từ ngày<input type="date" id="s1" /></label>
+              <label class="mu">Đến ngày<input type="date" id="s2" /></label>
+            </div>
+            <div style="margin-top:8px"><input id="sq" placeholder="Mục hoặc tên giao dịch" autocomplete="off" /></div>
+            <div class="row" style="margin-top:8px">
+              <input id="sa1" inputmode="text" placeholder="Từ số tiền" autocomplete="off" /><input id="sa2" inputmode="text" placeholder="Đến số tiền" autocomplete="off" />
+            </div>
+            <div id="sr" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="in">
+        <div class="g">
+          <div>
+            <div class="card">
+              <div class="row">
+                <input
+                  id="q"
+                  class="big"
+                  placeholder="Ví dụ: ăn 46 tiền mặt"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  enterkeyhint="done"
+                />
+              </div>
+              <div class="ac-box hide" id="ac"></div>
+              <div class="row" style="margin-top: 8px">
+                <button class="btn xs" id="dp" type="button">‹</button
+                ><input id="dt" type="date" /><button class="btn xs" id="dn" type="button">›</button
+                ><button class="btn" id="dy0" type="button" style="flex: 0 0 64px; padding: 11px 0">
+                  Nay
+                </button>
+              </div>
+              <div class="chips" id="ex"></div>
+            </div>
+            <div id="pv" class="card hide"></div>
+            <div id="ub"></div>
+            <div class="card" id="dy"></div>
+            <div class="card">
+              <details id="man">
+                <summary>Nhập thủ công </summary>
+                <div style="margin-top: 10px">
+                  <input id="mm" placeholder="Mục (vd: Ăn, Shopee…)" />
+                </div>
+                <div id="pc" class="chips" style="margin-top: 8px"></div>
+                <div id="ml" style="margin-top: 8px"></div>
+                <button class="btn" id="mr" type="button" style="margin-top: 8px">
+                  + Thêm dòng
+                </button>
+                <div style="margin-top: 8px"><input id="mn" placeholder="Ghi chú" /></div>
+                <div id="eb" class="hide" style="margin-top: 8px"></div>
+                <div id="md" style="margin-top: 10px"></div>
+                <button class="btn p" id="mg" style="margin-top: 8px; width: 100%">
+                  Ghi giao dịch
+                </button>
+                <div id="me" class="err" style="margin-top: 6px"></div>
+              </details>
+            </div>
+            <div class="card">
+              <div class="sec"><span>Ghi chú</span></div>
+              <textarea id="dayNotes" placeholder="Viết ghi chú cho ngày này..."></textarea>
+            </div>
+          </div>
+          <div id="bal"></div>
+        </div>
+      </div>
+
+      <div id="stat" class="hide"></div>
+      <div id="set" class="hide"></div>
+    </div>
+    <div class="auth-backdrop hide" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <div class="auth-box">
+        <div class="row" style="align-items:center"><h2 id="authTitle" style="flex:1">Đăng nhập</h2><button class="x" id="closeAuth" type="button" aria-label="Đóng">✕</button></div>
+        <div class="mu" id="authIntro">Đăng nhập để sao lưu và đồng bộ sổ giữa các thiết bị.</div>
+        <input id="authUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" placeholder="Tên đăng nhập (3–20 ký tự)" />
+        <input id="authPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu (ít nhất 6 ký tự)" />
+        <input id="authConfirm" class="hide" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" />
+        <button class="btn p" id="authSubmit" type="button">Đăng nhập</button>
+        <button class="auth-switch" id="authToggle" type="button">Chưa có tài khoản? Đăng ký</button>
+        <div class="auth-error" id="authError" role="status"></div>
+      </div>
+    </div>
+    <div class="auth-backdrop hide" id="pwModal" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
+      <div class="auth-box">
+        <div class="row" style="align-items:center"><h2 id="pwTitle" style="flex:1">Đổi mật khẩu</h2><button class="x" id="closePw" type="button" aria-label="Đóng">✕</button></div>
+        <div class="mu">Nhập mật khẩu hiện tại và mật khẩu mới (ít nhất 6 ký tự).</div>
+        <input id="pwOld" type="password" autocomplete="current-password" placeholder="Mật khẩu hiện tại" />
+        <input id="pwNew" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 6 ký tự)" />
+        <input id="pwConfirm" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" />
+        <button class="btn p" id="pwSubmit" type="button">Lưu mật khẩu mới</button>
+        <div class="auth-error" id="pwMsg" role="status"></div>
+      </div>
+    </div>
+    <script src="firebase-config.js"></script>
+    <script>
+      // tên gọi tắt có sẵn (chỉ tên chung). Tên gọi tắt riêng của bạn đặt ở Cài đặt → Sửa
+      const AL0 = {
+        tm: "Tiền mặt",
+        cash: "Tiền mặt",
+        "no phai tra": "Nợ phải trả",
+      };
+      const SPEC = [
+        ["chuyen", ["doi tien", "chuyen", "rut", "nap"]],
+        ["luong", ["luong", "nhan luong"]],
+        ["lai", ["lai", "ln"]],
+        ["trathe", ["tra the", "tra no"]],
+        ["chovay", ["cho muon", "cho vay", "ghi no"]],
+        ["thuno", ["nhan no", "thu no"]],
+      ];
+      const KEY = "chitieu_v1";
+      const $ = (id) => document.getElementById(id);
+      const norm = (s) =>
+        String(s)
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d");
+      const fmt = (v) =>
+        (v < 0 ? "−" : "") + Math.abs(Math.round(v * 100) / 100).toLocaleString("vi-VN");
+      const sg = (v) => (v > 0 ? "+" : "") + fmt(v);
+      const pad = (n) => String(n).padStart(2, "0");
+      const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+      const fd = (d) => d.slice(8) + "/" + d.slice(5, 7);
+      const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      const today = () => ymd(new Date());
+      const shift = (s, n) => {
+        const d = new Date(s + "T00:00:00");
+        d.setDate(d.getDate() + n);
+        return ymd(d);
+      };
+      /* ĐỒNG BỘ NHIỀU THIẾT BỊ (Firebase). Cấu hình nằm trong file riêng firebase-config.js
+         (tạo cạnh index.html, nội dung: window.FIREBASE_CONFIG = { apiKey: "...", ... };).
+         Không có file đó thì app chỉ lưu trên máy này. */
+const FIREBASE_CONFIG = window.FIREBASE_CONFIG ||  {
+  apiKey: "AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk",
+  authDomain: "bcdkt-6b7a8.firebaseapp.com",
+  projectId: "bcdkt-6b7a8",
+  storageBucket: "bcdkt-6b7a8.firebasestorage.app",
+  messagingSenderId: "849117260269",
+  appId: "1:849117260269:web:9e39af5cf7c9161c245fe4",
+  measurementId: "G-ZY15T3YGH1"
+};
+      let fbUser = null,
+        fbUnsub = null,
+        COL = null,
+        ready = false,
+        synced = new Map(),
+        dirty = false,
+        flushing = false,
+        ft = null,
+        sstat = "local",
+        isOnline = navigator.onLine !== false,
+        hasPending = false,
+        tabUnsynced = false;
+      try { localStorage.removeItem("chitieu_v1_unsynced"); } catch (x) {}
+      const getUnsynced = () => tabUnsynced;
+      const setUnsynced = (on) => { tabUnsynced = !!on; };
+      const hasUnsyncedNow = () => !!(dirty || flushing || hasPending || tabUnsynced);
+      function blank() {
+        return {
+          e: [],
+          acc: {
+            A: ["Tiền mặt", "Ngân hàng", "Nợ phải thu"],
+            L: ["Nợ phải trả"],
+            E: [ "Lương", "Quỹ ăn", "Quỹ sinh hoạt","Quỹ tiết kiệm","Quỹ du lịch","Quỹ khẩn cấp"],
+          },
+          op: {},
+          off: {},
+          al: {},
+          rules: [
+            {
+              k: ["an", "com", "pho", "bun", "cafe", "ca phe", "tra sua", "nuoc", "banh", "mi"],
+              m: "Ăn",
+              f: "Quỹ ăn",
+            },
+            {
+              k: ["sinh hoat", "xang", "grab", "taxi", "shopee", "mua"],
+              m: "Sinh hoạt",
+              f: "Quỹ sinh hoạt",
+            },
+          ],
+          pre: [],
+          v: 2,
+          n: 1,
+        };
+      }
+      let st = null;
+      try {
+        st = JSON.parse(localStorage.getItem(KEY));
+      } catch (x) {}
+      if (!st || !st.e) st = blank();
+      {
+        const b = blank();
+        st.acc = st.acc || b.acc;
+        st.op = st.op || {};
+        st.rules = st.rules || b.rules;
+        st.pre = st.pre || [];
+        st.al = st.al || {};
+        st.off = st.off || {};
+        st.notes = st.notes || {};
+      }
+      let saveFail = false;
+      function lsSave() {
+        try {
+          localStorage.setItem(KEY, JSON.stringify(st));
+          saveFail = false;
+        } catch (x) {
+          saveFail = true;
+        }
+        if (typeof paintSy === "function") paintSy();
+      }
+      function save(delay) {
+        if (fbUser && FIREBASE_CONFIG) {
+          setUnsynced(true);
+          if (!isOnline) {
+            // đang mất mạng: chỉ giữ trong bộ nhớ tab, có mạng lại sẽ đẩy lên & lưu máy; đóng tab sẽ hủy
+            if (typeof paintSy === "function") paintSy();
+            schedule(delay);
+            return;
+          }
+        }
+        lsSave();
+        schedule(delay);
+      }
+      const nid = () => Math.max(Date.now(), st.e.reduce((m, x) => Math.max(m, x.id), 0) + 1);
+      const ALL = () => [...st.acc.A, ...st.acc.L, ...st.acc.E];
+      // tài khoản đã xóa vẫn nằm trong sổ để giữ lịch sử, chỉ không chọn được nữa
+      const gone = (a) => !!(st.hid && st.hid[a]);
+      const LIVE = () => ALL().filter((a) => !gone(a));
+      const isL = (a) => st.acc.L.includes(a),
+        isE = (a) => st.acc.E.includes(a);
+      // D("tên gốc") trả về tên hiện tại sau khi đổi tên
+      // tài khoản tiền mặc định khi lệnh không nêu: Tiền mặt, nếu không có thì tài khoản tiền đầu tiên
+      const dflt = () => {
+        const c = D("Tiền mặt");
+        return st.acc.A.includes(c) && !gone(c)
+          ? c
+          : st.acc.A.find((a) => !gone(a) && a !== D("Nợ phải thu")) || c;
+      };
+      const D = (n) => (ALL().includes(n) ? n : (st.rn && st.rn[n]) || n);
+      function amap() {
+        const m = {},
+          all = LIVE();
+        all.forEach((a) => (m[norm(a)] = a));
+        for (const [k, v] of Object.entries(AL0)) if (all.includes(D(v))) m[k] = D(v);
+        for (const [k, v] of Object.entries(st.al)) if (all.includes(v)) m[k] = v;
+        if (skipKw) for (const r of st.rules) r.k.forEach((k) => delete m[k]);
+        return m;
+      }
+
+      /* ---------- parser ---------- */
+      // tính nhanh biểu thức số học an toàn (không dùng eval), hỗ trợ k/tr/m/đ
+      function evalExpr(t, next) {
+        if (/^[+\-−]/.test(t)) return null;
+        const rawT = t.replace(/−/g, "-").replace(/×/g, "*").replace(/(\d)x(?=\d)/g, "$1*");
+        if (!/[+\-*\/]/.test(rawT)) return null;
+        const parts = rawT.split(/([+\-*\/])/);
+        if (parts.length < 3 || parts.length % 2 === 0) return null;
+        const vals = [], ops = [];
+        let lastSkip = 0;
+        for (let i = 0; i < parts.length; i++) {
+          if (i % 2 === 0) {
+            if (!parts[i]) return null;
+            const isLast = i === parts.length - 1;
+            const r = numTok(parts[i], isLast ? next : undefined, true);
+            if (!r) return null;
+            vals.push(r.v);
+            if (isLast) lastSkip = r.s;
+          } else ops.push(parts[i]);
+        }
+        // nhân chia trước, cộng trừ sau
+        const v2 = [vals[0]], o2 = [];
+        for (let i = 0; i < ops.length; i++) {
+          const op = ops[i], n = vals[i + 1];
+          if (op === "*" || op === "/") {
+            if (op === "/" && n === 0) return null;
+            v2[v2.length - 1] = op === "*" ? v2[v2.length - 1] * n : v2[v2.length - 1] / n;
+          } else {
+            o2.push(op);
+            v2.push(n);
+          }
+        }
+        let acc = v2[0];
+        for (let i = 0; i < o2.length; i++) acc = o2[i] === "+" ? acc + v2[i + 1] : acc - v2[i + 1];
+        if (!isFinite(acc) || acc <= 0) return null;
+        return { v: Math.round(acc * 100) / 100, s: lastSkip, expr: t };
+      }
+      function numTok(t, n, plain) {
+        if (!plain) {
+          const ex = evalExpr(t, n);
+          if (ex) return ex;
+        }
+        let m = t.match(/^(\d+)(tr|trieu|m)(\d+)$/);
+        if (m) return { v: Math.round((+m[1] + parseFloat("0." + m[3])) * 100000) / 100, s: 0 };
+        m = t.match(/^(\d+(?:[.,]\d+)*)(k|nghin|ngan|tr|trieu|m|d|dong|vnd)?$/);
+        if (!m) return null;
+        let ns = m[1],
+          un = m[2],
+          s = 0;
+        if (!un && n && /^(k|nghin|ngan|tr|trieu|m|dong|vnd)$/.test(n)) {
+          un = n;
+          s = 1;
+        }
+        ns = /^\d{1,3}(\.\d{3})+$/.test(ns) ? ns.replace(/\./g, "") : ns.replace(",", ".");
+        const mul = /^(tr|trieu|m)$/.test(un || "")
+          ? 1000
+          : /^(d|dong|vnd)$/.test(un || "")
+            ? 0.001
+            : 1;
+        return { v: Math.round(parseFloat(ns) * mul * 100) / 100, s };
+      }
+      function scanP(nt, u, map) {
+        const out = [],
+          keys = Object.keys(map).sort(
+            (a, b) => b.split(" ").length - a.split(" ").length || b.length - a.length,
+          );
+        for (const k of keys) {
+          const w = k.split(" ");
+          for (let i = 0; i + w.length <= nt.length; i++) {
+            if (w.every((x, j) => !u[i + j] && nt[i + j] === x)) {
+              w.forEach((x, j) => (u[i + j] = true));
+              out.push({ p: i, e: i + w.length, a: map[k] });
+            }
+          }
+        }
+        return out.sort((a, b) => a.p - b.p);
+      }
+      function scan(nt, u, map) {
+        return scanP(nt, u, map).map((o) => o.a);
+      }
+      function diff(l) {
+        let x = 0;
+        l.forEach(([a, v]) => {
+          x += st.acc.A.includes(a) ? v : -v;
+        });
+        return Math.round(x * 100) / 100;
+      }
+      function raw(text) {
+        let head = "",
+          body = text;
+        const ci = text.indexOf(":");
+        if (ci >= 0) {
+          head = text.slice(0, ci).trim();
+          body = text.slice(ci + 1);
+        }
+        body = body.replace(/−/g, "-").replace(/([+-])\s+(?=\d)/g, "$1");
+        const segs = body
+            .split(/[,;]/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+          map = amap(),
+          l = [],
+          nn = [];
+        let m = head;
+        for (let si = 0; si < segs.length; si++) {
+          const tk = segs[si].split(/\s+/),
+            nt = tk.map(norm),
+            u = tk.map(() => false);
+          let v = null;
+          for (let i = 0; i < tk.length && v === null; i++) {
+            const g = nt[i][0];
+            if (g !== "+" && g !== "-") continue;
+            const r = numTok(nt[i].slice(1), nt[i + 1]);
+            if (r) {
+              v = (g === "-" ? -1 : 1) * r.v;
+              u[i] = true;
+              if (r.s) u[i + 1] = true;
+            }
+          }
+          if (v === null) return { err: `Thiếu dấu + hoặc − (và số tiền) ở “${segs[si]}”.` };
+          const a = scan(nt, u, map)[0];
+          if (!a)
+            return {
+              err: `Không nhận ra tài khoản trong “${segs[si]}”. Dùng tên trong bảng số dư, hoặc thêm ở tab Cài đặt.`,
+            };
+          l.push([a, v]);
+          const lf = tk.filter((_, i) => !u[i]).join(" ");
+          if (lf) {
+            if (si === 0 && !head) m = lf;
+            else nn.push(lf);
+          }
+        }
+        return {
+          m: cap(m || "Giao dịch"),
+          l,
+          s: `Giao dịch ${l.length} dòng`,
+          n: nn.join(", "),
+          bad: diff(l),
+        };
+      }
+      // tên gọi tắt trùng từ khóa chi tiêu (vd. tắt “an” cho Quỹ ăn): thử lại, ưu tiên từ khóa
+      let skipKw = false,
+        protectMode = false,
+        blockedFlag = false;
+      function parse(text) {
+        const r = parse2(text);
+        // thử lại ở chế độ bảo vệ tên tài khoản nhiều chữ; chỉ nhận nếu nó thật sự khác và hợp lệ
+        protectMode = true;
+        blockedFlag = false;
+        try {
+          const r2 = parse2(text);
+          if (!r2.err && blockedFlag) return r2;
+        } finally {
+          protectMode = false;
+        }
+        return r;
+      }
+      function parse2(text) {
+        const r = parseRaw(text);
+        if (!r.err || !r.err.startsWith("Chưa hiểu")) return r;
+        skipKw = true;
+        try {
+          const r2 = parseRaw(text);
+          return r2.err ? r : r2;
+        } finally {
+          skipKw = false;
+        }
+      }
+      function parseRaw(text) {
+        if (!text.trim()) return { err: "Bạn chưa gõ gì." };
+        if (/[,;:]/.test(text) && (text.match(/(^|[\s:,;])[+\-−]\s*\d/g) || []).length >= 2) return raw(text);
+        // gộp phép tính có khoảng trắng giữa hai số: "35 + 15" → "35+15"
+        const numPat = "\\d+(?:[.,]\\d+)*(?:k|nghin|ngan|tr|trieu|m|d|dong|vnd)?(?:\\d+)?";
+        const exprRe = new RegExp(`(${numPat})\\s*([+\\-−*×x\\/])\\s*(${numPat})`, "gi");
+        let compact = text.trim();
+        for (let i = 0; i < 4; i++) {
+          const next = compact.replace(exprRe, "$1$2$3");
+          if (next === compact) break;
+          compact = next;
+        }
+        const tk = compact
+            .replace(/[,;]\s+/g, " ")
+            .replace(/\s(?:\+|va|và)\s/gi, " ")
+            .split(/\s+/),
+          nt = tk.map(norm),
+          u = tk.map(() => false);
+        const nums = [];
+        for (let i = 0; i < tk.length; i++) {
+          const r = numTok(nt[i], nt[i + 1]);
+          if (r) {
+            nums.push({ i, v: r.v, j: i + r.s, expr: r.expr });
+            if (r.s) i++;
+          }
+        }
+        const dead = ALL().find((a) => gone(a) && ` ${nt.join(" ")} `.includes(` ${norm(a)} `));
+        if (dead) return { err: `“${dead}” đã xóa. Khôi phục trong Cài đặt nếu muốn ghi vào nó.` };
+        if (!nums.length)
+          return { err: "Chưa thấy số tiền. Thử: “ăn 46”, “ăn 35+15”, “1tr5” = 1.500." };
+        let kind = null,
+          exp = null;
+        // chế độ bảo vệ: chữ nằm trong tên tài khoản nhiều chữ không được dùng làm cụm lệnh
+        const prot = tk.map(() => false);
+        if (protectMode)
+          scanP(nt, tk.map(() => false), amap()).forEach((o) => {
+            if (o.e - o.p >= 2) for (let i = o.p; i < o.e; i++) prot[i] = true;
+          });
+        for (const [kd, ks] of SPEC) {
+          const um = u.map((x, i) => x || prot[i]),
+            hit = scan(nt, um, Object.fromEntries(ks.map((k) => [k, 1]))).length;
+          if (hit) {
+            um.forEach((x, i) => {
+              if (x && !prot[i]) u[i] = true;
+            });
+            kind = kd;
+            break;
+          }
+          if (protectMode && scan(nt, [...u], Object.fromEntries(ks.map((k) => [k, 1]))).length) blockedFlag = true;
+        }
+        // "đổi" chỉ nhận khi đúng dấu hoặc đứng đầu lệnh, tránh nhầm với "đôi giày"
+        if (!kind) {
+          const i = tk.findIndex((w, i) => w.toLowerCase().normalize() === "đổi" || (i === 0 && w.toLowerCase() === "doi"));
+          if (i >= 0) {
+            kind = "chuyen";
+            u[i] = true;
+          }
+        }
+        const ghiNo = kind === "chovay" && /(^| )ghi no( |$)/.test(nt.join(" "));
+        const ap = scanP(nt, u, amap()),
+          accs = ap.map((o) => o.a),
+          fund = accs.find(isE),
+          src = accs.filter((a) => !isE(a));
+        /* động từ tăng / giảm: so đúng dấu (trả ≠ trà, đóng ≠ đồng);
+           gõ không dấu chỉ nhận khi đứng đầu lệnh */
+        let down = false;
+        if (!kind) {
+          const low = tk.map((w) => w.toLowerCase().normalize());
+          const find = (words) => {
+            let first = Infinity;
+            for (const w of words) {
+              const q = w.split(" ");
+              for (let i = 0; i + q.length <= low.length; i++) {
+                const hit = q.every(
+                  (x, j) => !u[i + j] && (low[i + j] === x || (i === 0 && low[i + j] === norm(x))),
+                );
+                if (hit && !/^tra (sua|da|chanh)/.test(nt.join(" ").slice(0, 12))) {
+                  q.forEach((_, j) => (u[i + j] = true));
+                  first = Math.min(first, i);
+                }
+              }
+            }
+            return first;
+          };
+          const iDown = find(["phát sinh giảm", "thanh toán", "chi", "tiêu", "trả", "đóng", "trừ", "mất", "giảm"]),
+            iUp = find(["phát sinh tăng", "thu", "được", "cộng", "thưởng", "nhận", "nhan", "tăng", "thêm"]);
+          const iRule = Math.min(
+            Infinity,
+            ...st.rules.flatMap((r) =>
+              r.k.map((k) => {
+                const at = ` ${nt.join(" ")} `.indexOf(` ${k} `);
+                return at < 0 ? Infinity : ` ${nt.join(" ")} `.slice(0, at).split(" ").length - 1;
+              }),
+            ),
+          );
+          // từ đứng trước quyết định: “ăn thêm 20” vẫn là chi
+          if (iUp < Math.min(iDown, iRule)) kind = "nhan";
+          else down = iDown < Infinity;
+        }
+        if (!kind)
+          for (const r of st.rules) {
+            if (scan(nt, u, Object.fromEntries(r.k.map((k) => [k, 1]))).length) {
+              kind = "exp";
+              exp = r;
+              break;
+            }
+          }
+        if (!kind && down) {
+          kind = "exp";
+          exp = { m: "Chi tiêu", f: null };
+        }
+        /* chia nhiều quỹ / nhiều nguồn: các cặp (số tiền + tài khoản) */
+        const nf = nums.filter((n) => ap.some((o) => o.p === n.j + 1)).length,
+          af = nums.filter((n) => ap.some((o) => o.e === n.i)).length,
+          byNum = nf >= af;
+        const pairs = [],
+          usedN = new Set();
+        for (const o of ap) {
+          const n = nums.find((n) => !usedN.has(n) && (byNum ? n.j + 1 === o.p : o.e === n.i));
+          if (n) {
+            usedN.add(n);
+            pairs.push({ a: o.a, v: n.v });
+          }
+        }
+        if (
+          (kind === "exp" || kind === null) &&
+          pairs.length >= 2 &&
+          (kind === "exp" || pairs.some((p) => isE(p.a)))
+        ) {
+          const ss = pairs.filter((p) => !isE(p.a)),
+            ff = pairs.filter((p) => isE(p.a)).map((p) => ({ ...p }));
+          const fsum = ff.reduce((s, p) => s + p.v, 0);
+          let sl = ss.map((p) => ({ ...p })),
+            total;
+          if (!sl.length) {
+            total = fsum;
+            sl = [{ a: dflt(), v: total }];
+          } else total = sl.reduce((s, p) => s + p.v, 0);
+          const rem = Math.round((total - fsum) * 100) / 100;
+          if (rem < 0)
+            return { err: `Các quỹ cộng lại ${fmt(fsum)}, nhiều hơn số tiền chi ${fmt(total)}.` };
+          if (rem > 0) {
+            const df = exp && exp.f;
+            if (!df || !LIVE().includes(df))
+              return {
+                err: `Còn ${fmt(rem)} chưa chia vào quỹ nào. Thêm “${fmt(rem)} quỹ …” vào lệnh.`,
+              };
+            const e = ff.find((p) => p.a === df);
+            if (e) e.v += rem;
+            else ff.push({ a: df, v: rem });
+          }
+          usedN.forEach((n) => {
+            u[n.i] = true;
+            u[n.j] = true;
+          });
+          const l = [...sl.map((p) => [p.a, isL(p.a) ? p.v : -p.v]), ...ff.map((p) => [p.a, -p.v])];
+          return {
+            m: exp ? exp.m : "Chi tiêu",
+            l,
+            s: `Chi ${fmt(total)} bằng ${sl.map((p) => p.a).join(" + ")}, chia vào: ${ff.map((p) => fmt(p.v) + " " + p.a).join(", ")}`,
+            n: tk.filter((_, i) => !u[i]).join(" "),
+            bad: diff(l),
+          };
+        }
+        if ((kind === "chuyen" || kind === "nhan" || ghiNo) && nums.length > 1)
+          return { err: "Lệnh này chỉ nhận 1 số tiền. Muốn chia nhiều khoản, dùng “Nhập thủ công”." };
+        const A = nums[0].v;
+        u[nums[0].i] = true;
+        u[nums[0].j] = true;
+        const note = "";
+        if (!kind)
+          return {
+            err: "Chưa hiểu đây là khoản gì. Thêm một từ như ăn, xăng, shopee, lương, chuyển… hoặc dùng “Nhập thủ công”. Muốn thêm từ khóa mới: tab Cài đặt.",
+          };
+        let m, l, s;
+        if (kind == "chuyen") {
+          if (accs.length !== 2)
+            return { err: "Cần đúng 2 tài khoản hoặc 2 quỹ. Ví dụ: “chuyển 100 quỹ ăn sang quỹ du lịch”." };
+          let [x, y] = accs;
+          if (nt[ap[1].p - 1] === "tu") [x, y] = [y, x];
+          const isA = (a) => !isL(a) && !isE(a);
+          // cùng bên: nguồn giảm, đích tăng; tiền ↔ nợ: cùng giảm (trả) hoặc cùng tăng (vay)
+          if (isA(x) === isA(y)) l = [[x, -A], [y, A]];
+          else if (isA(x) && isL(y)) l = [[x, -A], [y, -A]];
+          else if (isL(x) && isA(y)) l = [[x, A], [y, A]];
+          else
+            return { err: "Không chuyển thẳng giữa tài khoản tiền và quỹ. Muốn tăng cả hai: “nhận 100 tiền mặt quỹ ăn”." };
+          m = "Đổi tiền";
+          s = `Chuyển ${fmt(A)} từ ${x} sang ${y}`;
+        } else if (kind == "nhan") {
+          if (!fund)
+            return { err: "Nhận vào quỹ nào? Ví dụ: “nhận 100 tiền mặt quỹ ăn”." };
+          const a = src[0] || dflt();
+          m = "Nhận";
+          l = [
+            [a, isL(a) ? -A : A],
+            [fund, A],
+          ];
+          s = `Nhận ${fmt(A)}: ${a} ${isL(a) ? "giảm" : "tăng"}, ${fund} tăng`;
+        } else if (kind == "exp") {
+          const a = src[0] || dflt(),
+            fn = fund || exp.f;
+          m = exp.m;
+          const liab = src.find(isL),
+            cash = src.find((x) => !isL(x));
+          if (!fn && down && liab && cash) {
+            // đã có nợ và tiền: trả nợ, hai bên cùng giảm
+            const l2 = [
+              [cash, -A],
+              [liab, -A],
+            ];
+            return { m: "Trả nợ", l: l2, s: `Trả ${fmt(A)} cho ${liab}, lấy từ ${cash}`, n: "", bad: diff(l2) };
+          }
+          if (!fn) return { err: "Trừ vào quỹ nào? Ví dụ: “chi 50 quỹ khẩn cấp”." };
+          if (!LIVE().includes(fn))
+            return { err: `Quỹ “${fn}” không còn trong danh sách. Sửa ở tab Cài đặt.` };
+          l = [
+            [a, isL(a) ? A : -A],
+            [fn, -A],
+          ];
+          s = `Chi ${fmt(A)} cho ${exp.m.toLowerCase()}, ${isL(a) ? "ghi nợ " + a : "trả bằng " + a}, trừ vào ${fn}`;
+        } else if (kind == "luong") {
+          const a = src[0] || dflt(),
+            inc = D("Lương");
+          if (!LIVE().includes(inc)) return { err: "Chưa có quỹ “Lương” để ghi thu nhập. Thêm bằng lệnh: thêm quỹ lương." };
+          m = "Lương";
+          l = [
+            [a, A],
+            [inc, A],
+          ];
+          s = `Nhận lương ${fmt(A)} vào ${a}`;
+        } else if (kind == "lai") {
+          const a = src[0] || dflt(),
+            fn = fund || D("Quỹ tiết kiệm");
+          if (!LIVE().includes(fn)) return { err: "Lãi cộng vào quỹ nào? Ví dụ: “lãi 50 tiền mặt quỹ tiết kiệm”." };
+          m = "LN";
+          l = [
+            [a, A],
+            [fn, A],
+          ];
+          s = `Lãi ${fmt(A)} vào ${a}, cộng vào ${fn}`;
+        } else if ((kind == "trathe" || (kind == "chovay" && !ghiNo) || kind == "thuno") && fund) {
+          return {
+            err: "Trả nợ, nhận nợ, cho mượn không đụng tới quỹ (quỹ đã tính lúc chi). Bỏ tên quỹ rồi thử lại.",
+          };
+        } else if (kind == "trathe") {
+          const a = src.find((x) => !isL(x)) || dflt(),
+            // thẻ tín dụng: khoản nợ có chữ “thẻ” trong tên, hoặc được đặt tên gọi tắt “the”
+            card = st.acc.L.find((x) => !gone(x) && (norm(x).split(" ").includes("the") || st.al.the === x)),
+            debt = D("Nợ phải trả"),
+            d =
+              src.find(isL) ||
+              (card && (nt.join(" ").includes("tra the") || !LIVE().includes(debt)) ? card : debt);
+          m = "Trả nợ";
+          l = [
+            [a, -A],
+            [d, -A],
+          ];
+          s = `Trả ${fmt(A)} cho ${d}, lấy từ ${a}`;
+        } else if (
+          ghiNo &&
+          !src.some((a) => !isL(a)) &&
+          (fund || st.rules.some((r) => r.k.some((k) => ` ${nt.join(" ")} `.includes(` ${k} `))))
+        ) {
+          // người khác trả hộ: quỹ vẫn trừ, mình nợ thêm
+          const f =
+              fund || st.rules.find((r) => r.k.some((k) => ` ${nt.join(" ")} `.includes(` ${k} `))).f,
+            d = src.find(isL) || D("Nợ phải trả");
+          m = "Ghi nợ";
+          l = [
+            [d, A],
+            [f, -A],
+          ];
+          s = `Được trả hộ ${fmt(A)}: ${f} giảm, ${d} tăng`;
+        } else if (kind == "chovay") {
+          const a = src[0] || dflt();
+          if (!LIVE().includes(D("Nợ phải thu")))
+            return { err: "Chưa có tài khoản “Nợ phải thu”. Thêm bằng lệnh: thêm tài khoản nợ phải thu." };
+          m = "Ghi nợ";
+          l = [
+            [a, -A],
+            [D("Nợ phải thu"), A],
+          ];
+          s = `Cho mượn ${fmt(A)} (lấy từ ${a}), ghi vào Nợ phải thu`;
+        } else {
+          const a = src[0] || dflt();
+          if (!LIVE().includes(D("Nợ phải thu")))
+            return { err: "Chưa có tài khoản “Nợ phải thu”. Thêm bằng lệnh: thêm tài khoản nợ phải thu." };
+          m = "Nhận nợ";
+          l = [
+            [a, A],
+            [D("Nợ phải thu"), -A],
+          ];
+          s = `Thu lại ${fmt(A)} tiền người khác nợ, vào ${a}`;
+        }
+        for (const [a] of l)
+          if (!LIVE().includes(a))
+            return { err: `Tài khoản “${a}” không còn trong danh sách. Thêm lại ở tab Cài đặt.` };
+        return { m, l, s, n: note, bad: diff(l) };
+      }
+
+      /* ---------- lệnh quản lý sổ ---------- */
+      const OFFN = () => D("Lương"),
+        GN = { A: "Tài sản", L: "Nợ phải trả", E: "Vốn chủ / quỹ" };
+      const oneg = (a, d) => (st.acc.A.includes(a) ? d : -d);
+      function shiftOff(a, d) {
+        if (a === OFFN() || !d) return 0;
+        // sổ mới chưa có tài khoản đối ứng thì tự tạo
+        if (!st.acc.E.includes(OFFN())) st.acc.E.push(OFFN());
+        if (st.hid) delete st.hid[OFFN()];
+        const x = oneg(a, d);
+        st.op[OFFN()] = (st.op[OFFN()] || 0) + x;
+        st.off = st.off || {};
+        st.off[a] = (st.off[a] || 0) + x;
+        return x;
+      }
+      function addAcct(n, g, o, al) {
+        st.acc[g].push(n);
+        st.op[n] = 0;
+        if (o) {
+          st.op[n] = o;
+          shiftOff(n, o);
+        }
+        (al || []).forEach((k) => (st.al[k] = n));
+      }
+      function delAcct(a) {
+        if (st.op[a] || st.e.some((x) => x.l.some((l) => l[0] === a))) {
+          st.hid = st.hid || {};
+          st.hid[a] = 1;
+          return;
+        }
+        if (st.hid) delete st.hid[a];
+        const ids = new Set(st.e.filter((x) => x.l.some((l) => l[0] === a)).map((x) => x.id));
+        st.e = st.e.filter((x) => !ids.has(x.id));
+        if (st.off && st.off[a]) {
+          st.op[OFFN()] = (st.op[OFFN()] || 0) - st.off[a];
+          delete st.off[a];
+        }
+        for (const g of ["A", "L", "E"]) st.acc[g] = st.acc[g].filter((x) => x !== a);
+        delete st.op[a];
+        if (st.an) delete st.an[a];
+        for (const k of Object.keys(st.al)) if (st.al[k] === a) delete st.al[k];
+        st.pre = (st.pre || [])
+          .map((p) => ({ ...p, l: p.l.filter((r) => r.a !== a) }))
+          .filter((p) => p.l.length);
+      }
+      function acctDesc(a) {
+        const n = st.e.filter((x) => x.l.some((l) => l[0] === a)).length,
+          o = st.op[a] || 0,
+          p = [];
+        if (o) p.push(`số dư đầu kỳ ${fmt(o)}`);
+        if (n) p.push(`${n} giao dịch (được giữ nguyên)`);
+        return p.length
+          ? `Tài khoản “${a}” có ${p.join(" và ")}.`
+          : `Tài khoản “${a}” chưa có số dư hay giao dịch.`;
+      }
+      // còn số dư thì chưa cho xóa
+      const leftIn = (a) => Math.round((bals("9999-12-31")[a] || 0) * 100) / 100;
+      const leftMsg = (a) => `“${a}” còn số dư ${fmt(leftIn(a))}. Vui lòng chuyển về 0 trước khi xóa.`;
+      function renameAcct(a, n) {
+        if (st.an && a in st.an) {
+          st.an[n] = st.an[a];
+          delete st.an[a];
+        }
+        st.rn = st.rn || {};
+        const old = Object.keys(st.rn).filter((k) => st.rn[k] === a);
+        (old.length ? old : [a]).forEach((k) => (st.rn[k] = n));
+        for (const g of ["A", "L", "E"]) st.acc[g] = st.acc[g].map((x) => (x === a ? n : x));
+        if (a in st.op) {
+          st.op[n] = st.op[a];
+          delete st.op[a];
+        }
+        if (st.off && a in st.off) {
+          st.off[n] = st.off[a];
+          delete st.off[a];
+        }
+        for (const k of Object.keys(st.al)) if (st.al[k] === a) st.al[k] = n;
+        st.rules.forEach((r) => {
+          if (r.f === a) r.f = n;
+        });
+        (st.pre || []).forEach((p) =>
+          p.l.forEach((r) => {
+            if (r.a === a) r.a = n;
+          }),
+        );
+        st.e.forEach((x) =>
+          x.l.forEach((l) => {
+            if (l[0] === a) l[0] = n;
+          }),
+        );
+      }
+      function simulate(fn) {
+        const bk = JSON.stringify(st),
+          q = $("q").value,
+          pre = fullDiff();
+        try {
+          fn();
+        } catch (e) {}
+        const post = fullDiff();
+        st = JSON.parse(bk);
+        $("q").value = q;
+        return { pre, post };
+      }
+      function fullDiff() {
+        const b = bals("9999-12-31");
+        let x = 0;
+        st.acc.A.forEach((a) => (x += b[a]));
+        [...st.acc.L, ...st.acc.E].forEach((a) => (x -= b[a]));
+        return Math.round(x * 100) / 100;
+      }
+      function dayOf(g1, g2) {
+        const cur = $("dt").value,
+          m = g2 ? +g2 : +cur.slice(5, 7),
+          d = +g1,
+          s = cur.slice(0, 4) + "-" + pad(m) + "-" + pad(d),
+          t = new Date(s + "T00:00:00");
+        return t.getMonth() + 1 === m && t.getDate() === d ? s : null;
+      }
+      function command(text) {
+        const tk = text.trim().split(/\s+/),
+          nt = tk.map(norm),
+          t = nt.join(" ");
+        let m;
+        if (!/^(xoa|hoan|quay|them|ngay|xem|dat|sua|can|doi ten)\b/.test(t)) return null;
+        const dl = () => st.e.filter((x) => x.d === $("dt").value).sort((a, b) => a.id - b.id);
+        const brief = hl;
+        if (/^(hoan tac|quay lai|xoa (dong |giao dich )?(cuoi|vua ghi))$/.test(t)) {
+          const x = [...st.e].sort((a, b) => b.id - a.id)[0];
+          if (!x) return { err: "Chưa có giao dịch nào để hoàn tác." };
+          return {
+            s: "Hoàn tác giao dịch cuối cùng",
+            lines: [fd(x.d) + " · " + brief(x)],
+            apply() {
+              st.e = st.e.filter((y) => y.id !== x.id);
+              if (x.q) $("q").value = x.q;
+            },
+          };
+        }
+        if (
+          /^(xem|ngay)\b/.test(t) &&
+          (m = t.match(/^(?:xem )?(?:ngay )?(\d{1,2})(?:[\/-](\d{1,2}))?$/))
+        ) {
+          const s = dayOf(m[1], m[2]);
+          if (!s) return { err: "Ngày không hợp lệ." };
+          return {
+            now: true,
+            s: `Đang xem ngày ${fd(s)}`,
+            apply() {
+              $("dt").value = s;
+              render();
+            },
+          };
+        }
+        if ((m = t.match(/^xoa (?:dong |giao dich |gd )?(\d+(?:[ ,]+\d+)*)$/))) {
+          const L = dl(),
+            ix = [...new Set(m[1].split(/[ ,]+/).map(Number))],
+            xs = ix.map((i) => L[i - 1]);
+          if (xs.some((x) => !x))
+            return {
+              err: `Ngày ${fd($("dt").value)} chỉ có ${L.length} giao dịch (đánh số 1, 2, 3… trong danh sách).`,
+            };
+          return {
+            s: `Xóa ${xs.length} giao dịch của ngày ${fd($("dt").value)}`,
+            lines: xs.map(brief),
+            apply() {
+              const id = new Set(xs.map((x) => x.id));
+              st.e = st.e.filter((y) => !id.has(y.id));
+            },
+          };
+        }
+        if ((m = t.match(/^xoa (?:het )?ngay(?: (\d{1,2})(?:[\/-](\d{1,2}))?)?$/))) {
+          const s = m[1] ? dayOf(m[1], m[2]) : $("dt").value;
+          if (!s) return { err: "Ngày không hợp lệ." };
+          const L = st.e.filter((x) => x.d === s);
+          if (!L.length) return { err: `Ngày ${fd(s)} chưa có giao dịch.` };
+          return {
+            s: `Xóa toàn bộ ${L.length} giao dịch của ngày ${fd(s)}`,
+            lines: L.map(brief),
+            apply() {
+              st.e = st.e.filter((x) => x.d !== s);
+            },
+          };
+        }
+        if ((m = t.match(/^xoa muc (.+)$/))) {
+          const k = m[1],
+            i = st.rules.findIndex((r) => norm(r.m) === k || r.k.includes(k));
+          if (i < 0) return { err: `Không thấy mục “${k}”.` };
+          const r = st.rules[i];
+          return {
+            s: `Xóa mục ${r.m}`,
+            lines: ["Từ khóa: " + r.k.join(", ")],
+            apply() {
+              st.rules.splice(i, 1);
+            },
+          };
+        }
+        if ((m = t.match(/^xoa (?:tai khoan |tk |quy |no |vi |the )?(.+)$/))) {
+          const mp = amap(),
+            a = mp[t.slice(4)] || mp[m[1]];
+          if (!a) return { err: `Không thấy tài khoản “${tk.slice(1).join(" ")}”.` };
+          if (leftIn(a)) return { err: leftMsg(a) };
+          return {
+            s: `Xóa tài khoản ${a}`,
+            lines: [acctDesc(a)],
+            apply() {
+              delAcct(a);
+            },
+          };
+        }
+        if ((m = t.match(/^them (tai khoan|tk|vi|quy|no) (.+)$/))) {
+          const g = m[1] === "quy" ? "E" : m[1] === "no" ? "L" : "A";
+          let rest = tk.slice(m[1].split(" ").length + 1),
+            open = 0;
+          const r = rest.length > 1 && numTok(norm(rest[rest.length - 1]));
+          if (r) {
+            open = r.v;
+            rest = rest.slice(0, -1);
+          }
+          const name = cap(rest.join(" "));
+          if (ALL().some((a) => norm(a) === norm(name)))
+            return { err: `“${name}” đã có trong sổ.` };
+          const ln = [`Nhóm: ${GN[g]}`];
+          if (open)
+            ln.push(
+              `Số dư đầu kỳ ${fmt(open)}${st.acc.E.includes(OFFN()) ? `, đối ứng với ${OFFN()} để bảng vẫn cân` : ""}`,
+            );
+          return {
+            s: `Thêm tài khoản ${name}`,
+            lines: ln,
+            apply() {
+              addAcct(name, g, open);
+            },
+          };
+        }
+        if ((m = t.match(/^them muc /))) {
+          const body = text.trim().replace(/^\S+\s+\S+\s+/, ""),
+            ci = body.indexOf(":");
+          const use = "Cách ghi: “thêm mục cafe: ca phe, tra sua quỹ ăn”.";
+          if (ci < 0) return { err: use };
+          const name = cap(body.slice(0, ci).trim()),
+            rest = norm(body.slice(ci + 1)).trim();
+          const f = [...st.acc.E]
+            .sort((a, b) => norm(b).length - norm(a).length)
+            .find((e) => rest.endsWith(norm(e)));
+          if (!name || !f) return { err: use + " Cuối lệnh phải là tên một quỹ." };
+          const k = rest
+            .slice(0, rest.length - norm(f).length)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!k.length) return { err: use };
+          return {
+            s: `Thêm mục ${name}`,
+            lines: ["Từ khóa: " + k.join(", "), "Trừ vào " + f],
+            apply() {
+              st.rules.unshift({ k, m: name, f });
+            },
+          };
+        }
+        if ((m = t.match(/^dat so du dau (.+)$/))) {
+          const rest = tk.slice(4),
+            r = rest.length > 1 && numTok(norm(rest[rest.length - 1]));
+          const a = r && amap()[norm(rest.slice(0, -1).join(" "))];
+          if (!a) return { err: "Cách ghi: “đặt số dư đầu momo 500”." };
+          const old = st.op[a] || 0,
+            dl2 = r.v - old;
+          return {
+            s: `Đặt số dư đầu kỳ của ${a} thành ${fmt(r.v)}`,
+            lines: [
+              `${fmt(old)} → ${fmt(r.v)}`,
+              ...(a !== OFFN() && dl2 && st.acc.E.includes(OFFN())
+                ? [`${OFFN()} điều chỉnh ${sg(oneg(a, dl2))} để bảng vẫn cân`]
+                : []),
+            ],
+            apply() {
+              st.op[a] = r.v;
+              shiftOff(a, dl2);
+            },
+          };
+        }
+        if (/^(sua lech|can bang|can lai|can bang dau ky)$/.test(t)) {
+          const d = fullDiff();
+          if (!d) return { err: "Bảng đang cân, không có gì để sửa." };
+          if (!st.acc.E.includes(OFFN())) return { err: `Không còn tài khoản “${OFFN()}” để cân lại.` };
+          return {
+            s: `Sửa lệch ${fmt(d)}`,
+            lines: [
+              `${OFFN()} điều chỉnh ${sg(d)} để Tài sản = Nợ + Vốn chủ`,
+              "Nên xem lại khoản nào gây lệch (vd: tài khoản thêm sai) nếu bạn muốn xóa nó thay vì cân lại.",
+            ],
+            apply() {
+              st.op[OFFN()] = (st.op[OFFN()] || 0) + d;
+            },
+          };
+        }
+        if (/^doi ten /.test(t)) {
+          const k = nt.indexOf("thanh");
+          if (k < 2 || k >= nt.length - 1)
+            return { err: "Cách ghi: “đổi tên momo thành ví momo”." };
+          const a = amap()[nt.slice(2, k).join(" ")],
+            n = cap(tk.slice(k + 1).join(" "));
+          if (!a) return { err: `Không thấy tài khoản “${tk.slice(2, k).join(" ")}”.` };
+            if (ALL().some((x) => norm(x) === norm(n) && x !== a))
+            return { err: `“${n}” đã có trong sổ.` };
+          return {
+            s: `Đổi tên ${a} thành ${n}`,
+            lines: ["Tất cả giao dịch cũ tự đổi theo."],
+            apply() {
+              renameAcct(a, n);
+            },
+          };
+        }
+        return {
+          err: "Chưa hiểu lệnh quản lý. Xem mục “Điều khiển sổ bằng lệnh” ở phần hướng dẫn dưới ô nhập.",
+        };
+      }
+
+      /* ---------- ui ---------- */
+      // lệnh hay dùng gần đây từ lịch sử giao dịch (fallback sang mẫu nếu sổ mới)
+      function renderEx() {
+        const freq = new Map();
+        const recent = [...st.e].sort((a, b) => b.id - a.id);
+        for (let i = 0; i < recent.length; i++) {
+          const q = (recent[i].q || "").trim();
+          if (!q || q.length > 60) continue;
+          const k = norm(q).replace(/\s+/g, " ");
+          const cur = freq.get(k);
+          if (cur) cur.c++;
+          else freq.set(k, { q, c: 1, r: i });
+        }
+        const top = [...freq.values()]
+          .sort((a, b) => b.c - a.c || a.r - b.r)
+          .slice(0, 6)
+          .map((o) => o.q);
+        if (top.length) {
+          $("ex").innerHTML =
+            `<span class="ex-lbl">Gần đây:</span>` +
+            top.map((t) => `<button class="chip" type="button" data-rec="1">${esc(t)}</button>`).join("");
+          return;
+        }
+        const a = LIVE().filter((x) => st.acc.A.includes(x) && x !== D("Nợ phải thu")),
+          x = a[0] || "tiền mặt",
+          ex = [`ăn 50 ${x}`, `ăn 35+15 ${x}`, `lương 5tr ${x}`];
+        if (a[1]) ex.push(`chuyển 100 ${x} sang ${a[1]}`);
+        if (LIVE().includes(D("Quỹ ăn"))) ex.push(`nhận 100 ${x} quỹ ăn`);
+        $("ex").innerHTML =
+          `<span class="ex-lbl">Mẫu:</span>` +
+          ex.map((t) => `<button class="chip" type="button">${esc(t)}</button>`).join("");
+      }
+      $("ex").onclick = (e) => {
+        if (!e.target.classList.contains("chip")) return;
+        $("q").value = e.target.textContent;
+        acHide();
+        run(true);
+        $("q").focus();
+      };
+      /* gợi ý tên tài khoản / quỹ khi đang gõ lệnh */
+      const acEl = $("ac");
+      let acList = [];
+      const acHide = () => { acList = []; acEl.classList.add("hide"); acEl.innerHTML = ""; };
+      function acGroup(a) {
+        return st.acc.A.includes(a) ? "Tài sản" : isL(a) ? "Nợ" : "Quỹ";
+      }
+      function renderAc() {
+        const val = $("q").value, pos = $("q").selectionStart;
+        if (document.activeElement !== $("q") || !val.trim() || (pos !== null && pos !== val.length)) return acHide();
+        const toks = val.trimStart().split(/\s+/);
+        const endsSpace = /\s$/.test(val);
+        if (endsSpace) return acHide();
+        const maxTake = Math.min(3, toks.length);
+        const hits = [], seen = new Set();
+        const live = LIVE();
+        for (let k = maxTake; k >= 1; k--) {
+          const tail = toks.slice(-k).join(" ");
+          const qn = norm(tail).replace(/^[+\-−]+/, "");
+          if (!qn || /^[\d.,+\-−*×\/]+$/.test(qn)) continue;
+          for (const a of live) {
+            if (seen.has(a)) continue;
+            const an = norm(a);
+            if (an === qn) continue;
+            if (an.startsWith(qn) || (qn.length >= 2 && an.includes(qn))) {
+              seen.add(a);
+              hits.push({ label: a, tail, g: acGroup(a) });
+              if (hits.length >= 6) break;
+            }
+          }
+          if (hits.length >= 6) break;
+        }
+        if (!hits.length) return acHide();
+        acList = hits;
+        acEl.innerHTML = hits
+          .map((h, i) => `<button type="button" class="ac-chip" data-aci="${i}">${esc(h.label)}<small>${h.g}</small></button>`)
+          .join("");
+        acEl.classList.remove("hide");
+      }
+      function applyAc(i) {
+        const h = acList[i];
+        if (!h) return;
+        const val = $("q").value, idx = val.lastIndexOf(h.tail);
+        if (idx < 0) return;
+        const prefix = val.slice(0, idx), leadSign = (val.slice(idx).match(/^[+\-−]+/) || [""])[0];
+        $("q").value = prefix + leadSign + h.label + " ";
+        acHide();
+        $("q").focus();
+        run(true);
+      }
+      acEl.addEventListener("pointerdown", (e) => {
+        const b = e.target.closest("[data-aci]");
+        if (!b) return;
+        e.preventDefault();
+        applyAc(+b.dataset.aci);
+      });
+      let balOpen = window.matchMedia && matchMedia("(min-width:820px)").matches;
+      $("dt").value = today();
+      $("dt").onchange = () => {
+        if (!$("dt").value) $("dt").value = today();
+        render();
+      };
+      $("dp").onclick = () => {
+        $("dt").value = shift($("dt").value, -1);
+        render();
+      };
+      $("dn").onclick = () => {
+        $("dt").value = shift($("dt").value, 1);
+        render();
+      };
+      $("dy0").onclick = () => {
+        $("dt").value = today();
+        render();
+      };
+      function human(x) {
+        const l = x.l,
+          r2 = (z) => Math.round(z * 100) / 100,
+          isA = (a) => st.acc.A.includes(a);
+        const A = l.filter((p) => isA(p[0])),
+          L = l.filter((p) => isL(p[0])),
+          E = l.filter((p) => isE(p[0]));
+        const sum = (z) => r2(z.reduce((s, p) => s + p[1], 0)),
+          nm = (z) => z.map((p) => p[0]).join(" + ");
+        const parts = (z) =>
+          z.length > 1
+            ? z.map((p) => p[0] + " " + fmt(Math.abs(p[1]))).join(", ")
+            : z.map((p) => p[0]).join("");
+        if (!L.length && !E.length && A.length >= 2) {
+          const o = A.filter((p) => p[1] < 0),
+            n = A.filter((p) => p[1] > 0);
+          if (o.length && n.length)
+            return { c: "mv", a: sum(n), sub: `Chuyển từ ${nm(o)} sang ${nm(n)}` };
+        }
+        if (
+          E.length &&
+          E.every((p) => p[1] < 0) &&
+          A.every((p) => p[1] < 0) &&
+          L.every((p) => p[1] > 0) &&
+          (A.length || L.length)
+        ) {
+          const pay = [...A.map((p) => [p[0], p[1]]), ...L.map((p) => [p[0], p[1]])],
+            by = L.length && !A.length ? "Ghi nợ " : "Trả bằng ";
+          return { c: "ex", a: sum(E), sub: `${by}${parts(pay)} · Trừ vào ${parts(E)}` };
+        }
+        if (
+          E.length &&
+          !L.length &&
+          A.length &&
+          E.every((p) => p[1] > 0) &&
+          A.every((p) => p[1] > 0)
+        )
+          return { c: "in", a: sum(E), sub: `Nhận vào ${parts(A)} · Tính vào ${parts(E)}` };
+        if (
+          L.length &&
+          A.length &&
+          !E.length &&
+          L.every((p) => p[1] < 0) &&
+          A.every((p) => p[1] < 0)
+        )
+          return { c: "db", a: sum(A), sub: `Trả nợ ${parts(L)} · Lấy từ ${parts(A)}` };
+        return { c: "", a: null, sub: l.map(([a, v]) => a + " " + sg(v)).join(" · ") };
+      }
+      const am = (h) => (h.a == null ? "" : h.c === "mv" ? fmt(h.a) : sg(h.a));
+      const ac = (h) => (h.a == null || h.c === "mv" ? "" : h.a < 0 ? "neg" : "pos");
+      const hl = (x) => {
+        const h = human(x);
+        return x.m + (h.a == null ? "" : " " + am(h)) + " · " + h.sub;
+      };
+      function table(l) {
+        return `<table>${l.map(([a, v]) => `<tr><td>${a}</td><td class="${v < 0 ? "neg" : "pos"}">${sg(v)}</td></tr>`).join("")}</table>`;
+      }
+      function run(live) {
+        const q = $("q").value,
+          c = q.trim() ? command(q) : null,
+          p = $("pv");
+        if (live === true && !q.trim()) return p.classList.add("hide");
+        p.classList.remove("hide");
+        // đang gõ dở thì chưa hiểu cũng không báo lỗi đỏ
+        const soft = (t) => (p.innerHTML = `<div class="mu">${t}</div>`);
+        if (c) {
+          if (c.err) {
+            if (live === true) soft(c.err);
+            else p.innerHTML = `<div class="err">${c.err}</div>`;
+            return;
+          }
+          if (c.now) {
+            if (live === true) return soft(`${c.s} · nhấn Enter để thực hiện`);
+            $("q").value = "";
+            c.apply();
+            p.innerHTML = `<div class="mu">${c.s}</div>`;
+            return;
+          }
+          const sm = simulate(c.apply),
+            bad = sm.post !== 0 && sm.post !== sm.pre;
+          p.innerHTML =
+            `<div class="sent">${c.s}</div>${(c.lines || []).map((x) => `<div class="mu" style="margin-bottom:4px">${x}</div>`).join("")}` +
+            (bad
+              ? `<div class="err" style="margin-top:6px">Lệnh này sẽ làm lệch sổ ${fmt(sm.post)} nên không được thực hiện. Sổ phải luôn cân.</div>`
+              : `<div class="row" style="margin-top:8px"><button class="btn p" id="ok">Thực hiện</button><button class="btn" id="no">Hủy</button></div>`);
+          if (bad) return;
+          $("ok").onclick = () => {
+            $("q").value = "";
+            c.apply();
+            save();
+            render();
+            p.innerHTML = `<div class="pos" style="font-weight:700">Đã thực hiện ✓</div>`;
+          };
+          $("no").onclick = () => p.classList.add("hide");
+          return;
+        }
+        const r = parse(q);
+        if (r.err) {
+          if (live === true) soft(r.err);
+          else p.innerHTML = `<div class="err">${r.err}</div>`;
+          return;
+        }
+        const hh = human({ m: r.m, l: r.l }),
+          tb = table(r.l);
+        p.innerHTML =
+          `<div class="sent">${r.s}</div>${hh.a == null ? tb : `<details open><summary class="mu">Xem chi tiết bút toán</summary>${tb}</details>`}<div class="mu" style="margin:8px 0">${r.n ? "Ghi chú: " + r.n + " · " : ""}Ngày ${fd($("dt").value)} · Mục: ${r.m}</div>` +
+          (r.bad
+            ? `<div class="err">Chưa cân, lệch ${fmt(r.bad)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ. Sửa lại lệnh.</div>`
+            : `<div class="row"><button class="btn p" id="ok">Ghi vào sổ</button><button class="btn" id="no">Hủy</button></div>`);
+        if (r.bad) return;
+        $("ok").onclick = () => {
+          add(r.m, r.l, r.n, $("q").value);
+          $("q").value = "";
+          p.innerHTML = `<div class="pos" style="font-weight:700">Đã ghi ✓</div>`;
+          $("q").focus();
+        };
+        $("no").onclick = () => p.classList.add("hide");
+        // Enter: ghi luôn lệnh vừa xem trước (lệnh quản lý như xóa tài khoản vẫn phải bấm Thực hiện)
+        if (live === false) $("ok").onclick();
+      }
+      // xem trước theo từng chữ; Enter ghi luôn lệnh đang hiện; Tab nhận gợi ý đầu tiên
+      let liveT = 0;
+      $("q").oninput = () => {
+        renderAc();
+        clearTimeout(liveT);
+        liveT = setTimeout(() => run(true), 200);
+      };
+      $("q").onblur = () => setTimeout(acHide, 150);
+      $("q").onfocus = () => renderAc();
+      $("q").onkeydown = (e) => {
+        if (e.key === "Tab" && acList.length) {
+          e.preventDefault();
+          applyAc(0);
+          return;
+        }
+        if (e.key === "Escape") { acHide(); return; }
+        if (e.key !== "Enter" || e.isComposing) return;
+        clearTimeout(liveT);
+        acHide();
+        run(false);
+      };
+      function add(m, l, n, q) {
+        st.e.push({ id: nid(), d: $("dt").value || today(), m, l, n: n || "", s: 0, q: q || "" });
+        save();
+        render();
+      }
+      function renderUndo() {
+        const x = st.e.filter((x) => !x.s).sort((a, b) => b.id - a.id)[0];
+        $("ub").innerHTML = x
+          ? `<div class="ok" style="display:flex;gap:8px;align-items:center"><div style="flex:1"><b>Vừa ghi:</b> ${hl(x)}</div>
+            <button class="btn" id="un" type="button">↶ Quay lại</button></div>`
+          : "";
+        if (x)
+          $("un").onclick = () => {
+            st.e = st.e.filter((y) => y.id !== x.id);
+            save();
+            render();
+            $("q").value = x.q || "";
+            const p = $("pv");
+            p.classList.remove("hide");
+            p.innerHTML = `<div class="mu">Đã hủy lệnh vừa ghi${x.q ? ", lệnh cũ được đưa lại vào ô nhập để bạn sửa" : ""}.</div>`;
+            $("q").focus();
+          };
+      }
+
+      /* day list */
+      let arm = "";
+      function renderDay() {
+        // dọn chữ thừa app từng tự ghi vào giao dịch cũ
+        st.e.forEach((x) => {
+          if (x.q && /^((sang|qua|ăn|và|từ|vào|cho)\s*)+$/i.test((x.n || "").normalize())) x.n = "";
+        });
+        const d = $("dt").value,
+          es = st.e.filter((x) => x.d === d).sort((a, b) => a.id - b.id);
+        let out = 0,
+          inc = 0;
+        es.forEach((x) => {
+          const h = human(x);
+          if (h.c === "ex") out -= h.a;
+          else if (h.c === "in") inc += h.a;
+        });
+        const wd = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"][
+          new Date(d + "T00:00:00").getDay()
+        ];
+        $("dy").innerHTML =
+          `<div class="sec"><span>${d === today() ? "Hôm nay" : wd}, ${fd(d)}</span><span class="mu">${es.length} giao dịch</span></div>` +
+          (out || inc
+            ? `<div class="sum">${out ? `<span>Đã chi <b class="neg">${fmt(out)}</b></span>` : ""}${inc ? `<span>Đã thu <b class="pos">${fmt(inc)}</b></span>` : ""}</div>`
+            : "") +
+          (es.length
+            ? es
+                .map((x, i) => {
+                  const h = human(x);
+                  return `<div class="e"><div class="n">${i + 1}</div>
+                    <div class="b"><div><span class="t">${x.m}</span> <button type="button" class="ni${x.n ? " has" : ""}" data-j="${x.id}" aria-label="Ghi chú giao dịch">ⓘ</button></div>
+                    <div class="mu">${h.sub}</div></div>${h.a == null ? "" : `<div class="amt ${ac(h)}">${am(h)}</div>`}<button class="x" data-edit="${x.id}">Sửa</button><button class="x" data-id="${x.id}">${arm === "e" + x.id ? "Xóa thật?" : "Xóa"}</button></div>`;
+                })
+                .join("")
+            : `<div class="mu">Chưa có giao dịch nào trong ngày này.${st.e.length ? "" : "<br><br><b>Bắt đầu:</b><br>1. Nhập số tiền bạn đang có: “đặt số dư đầu tiền mặt 500”.<br>2. Thêm quỹ của riêng bạn: “thêm quỹ sách”.<br>3. Ghi giao dịch đầu tiên: “ăn 46 tiền mặt” rồi nhấn Enter.<br>Cần giải thích: <b>Cài đặt → Hướng dẫn sử dụng</b>."}</div>`) +
+          (dmsg ? `<div class="err" style="margin-top:6px">${dmsg}</div>` : "");
+      }
+      let dmsg = "";
+      $("dy").onclick = (e) => {
+        const t = e.target;
+        if (!t.classList.contains("x")) return;
+        if (t.dataset.edit) return startEdit(+t.dataset.edit);
+        const id = +t.dataset.id;
+        dmsg = "";
+        if (arm === "e" + id) {
+          const sm = simulate(() => {
+            st.e = st.e.filter((x) => x.id !== id);
+          });
+          if (sm.post !== 0 && sm.post !== sm.pre) {
+            arm = "";
+            dmsg = `Xóa dòng này sẽ làm lệch sổ ${fmt(sm.post)} (nó chỉ là một phần của giao dịch). Không thực hiện.`;
+            renderDay();
+            return;
+          }
+          st.e = st.e.filter((x) => x.id !== id);
+          arm = "";
+          save();
+          render();
+        } else {
+          arm = "e" + id;
+          renderDay();
+        }
+      };
+
+      /* balance */
+      function bals(asOf) {
+        const b = {};
+        ALL().forEach((a) => (b[a] = st.op[a] || 0));
+        st.e.forEach((x) => {
+          if (x.d <= asOf)
+            x.l.forEach(([a, v]) => {
+              if (a in b) b[a] += v;
+            });
+        });
+        return b;
+      }
+      let balHide = false;
+      try { balHide = localStorage.getItem("chitieu_hide_bal") === "1"; } catch (x) {}
+      const maskNum = (s) => (balHide ? "****" : s);
+      const EYE_ON = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      const EYE_OFF = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>`;
+      function sec(t, list, b) {
+        const tot = list.reduce((s, a) => s + b[a], 0);
+        list = list.filter((a) => !gone(a) || Math.round(b[a] * 100));
+        return `<div class="card"><div class="sec"><span title="${{"Tài sản": "Tiền và của cải bạn đang có, nằm ở đâu", "Nợ phải trả": "Số tiền đang giữ nhưng phải trả lại người khác", "Vốn chủ sở hữu": "Phần thật sự của bạn, chia thành các quỹ theo mục đích"}[t] || ""}">${t}</span><span>${maskNum(fmt(tot))}</span></div><table>${list.map((a) => `<tr class="${b[a] == 0 ? "z" : ""}"><td>${a} <button type="button" class="ni${noteAt(a, $("dt").value || today()) ? " has" : ""}" data-i="${encodeURIComponent(a)}" aria-label="Ghi chú tài khoản">ⓘ</button></td><td class="${!balHide && b[a] < 0 ? "neg" : ""}">${maskNum(fmt(b[a]))}</td></tr>`).join("")}</table></div>`;
+      }
+      function renderBal() {
+        const d = $("dt").value,
+          b = bals(d),
+          fdv = fullDiff(),
+          t = (x) => x.reduce((s, a) => s + b[a], 0),
+          A = t(st.acc.A),
+          N = t(st.acc.L),
+          E = t(st.acc.E),
+          df = Math.round((A - N - E) * 100) / 100;
+        $("bal").innerHTML =
+          `<div class="ok"><div class="bal-hd"><div class="mu" title="Vốn chủ = Tài sản − Nợ: phần thật sự của bạn">Vốn chủ đến hết ngày ${fd(d)}</div><button type="button" class="eye-btn" id="balEye" aria-label="${balHide ? "Hiện số liệu" : "Ẩn số liệu"}" aria-pressed="${balHide}" title="${balHide ? "Hiện số liệu" : "Ẩn số liệu"}">${balHide ? EYE_OFF : EYE_ON}</button></div>
+            <div class="hero">${maskNum(fmt(E))} <span class="mu">≈ ${balHide ? "**" : (E / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu đồng</span></div>
+            <div class="mu">Tổng tài sản ${maskNum(fmt(A))} · Nợ ${maskNum(fmt(N))} · ${df == 0 ? `<span class="pos">✓ Sổ khớp</span>` : `<span class="neg">Lệch ${maskNum(fmt(df))} giữa tài sản và nợ + quỹ</span>`}</div>${fdv ? `<div style="margin-top:6px"><button class="btn" id="fx" type="button">Tổng sổ đang lệch ${maskNum(fmt(fdv))} · Sửa lệch</button></div>` : ""}</div>` +
+          `<details id="bdd"${balOpen ? " open" : ""}><summary class="mu" style="margin-bottom:8px">Chi tiết tài khoản</summary>` +
+          sec("Tài sản", st.acc.A, b) +
+          sec("Nợ phải trả", st.acc.L, b) +
+          sec("Vốn chủ sở hữu", st.acc.E, b) +
+          "</details>";
+        $("balEye").onclick = () => {
+          balHide = !balHide;
+          try { localStorage.setItem("chitieu_hide_bal", balHide ? "1" : "0"); } catch (x) {}
+          renderBal();
+        };
+        $("bdd").ontoggle = () => {
+          balOpen = $("bdd").open;
+        };
+        if ($("fx"))
+          $("fx").onclick = () => {
+            $("q").value = "sửa lệch";
+            run();
+          };
+      }
+
+      /* ghi chú tài khoản: mỗi bản có hiệu lực từ ngày viết trở đi
+         st.an[tên] = { "YYYY-MM-DD": nội dung }; chuỗi cũ coi như từ đầu */
+      const verOf = (a) => {
+        const v = (st.an || {})[a];
+        return typeof v === "string" ? { "0000-00-00": v } : { ...(v || {}) };
+      };
+      function noteAt(a, d) {
+        const v = verOf(a),
+          k = Object.keys(v).filter((k) => k <= d).sort().pop();
+        return k ? v[k] : "";
+      }
+      function setNote(a, d, text) {
+        const v = verOf(a);
+        v[d] = text.trim() ? text : "";
+        const before = Object.keys(v).filter((k) => k < d).sort().pop();
+        if (v[d] === (before ? v[before] : "")) delete v[d];
+        st.an = st.an || {};
+        if (Object.values(v).some(Boolean)) st.an[a] = v;
+        else delete st.an[a];
+      }
+      let tipD = "";
+      const fdate = (d) => d.split("-").reverse().join("/");
+      // ngày của bản ghi chú đang có hiệu lực; chưa có thì là ngày đang xem
+      function tipTitle(a, d) {
+        const k = Object.keys(verOf(a)).filter((k) => k <= d && verOf(a)[k]).sort().pop();
+        return `${a} · ${k && k > "0000-00-00" ? "từ " + fdate(k) : k ? "từ đầu" : "từ " + fdate(d)}`;
+      }
+      const tip = document.createElement("div");
+      tip.id = "tip";
+      tip.hidden = true;
+      tip.innerHTML = `<b></b><textarea rows="4" placeholder="Ghi chú chi tiết…"></textarea>`;
+      document.body.appendChild(tip);
+      const ta = tip.querySelector("textarea");
+      let tipA = null,
+        tipT = 0;
+      function openTip(btn) {
+        clearTimeout(tipT);
+        const j = btn.dataset.j,
+          x = j && st.e.find((e) => e.id === +j),
+          a = j ? +j : decodeURIComponent(btn.dataset.i);
+        if (j && !x) return;
+        // đang gõ ghi chú khác thì không nhảy sang khi chuột lướt qua
+        if (!tip.hidden && document.activeElement === ta && a !== tipA) return;
+        tipA = a;
+        tipD = $("dt").value || today();
+        tip.querySelector("b").textContent = x ? x.m : tipTitle(a, tipD);
+        ta.value = x ? x.n || "" : noteAt(a, tipD);
+        tip.hidden = false;
+        const r = btn.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px";
+        const below = r.bottom + 4 + tip.offsetHeight < innerHeight;
+        tip.style.top = (below ? r.bottom + 4 : r.top - tip.offsetHeight - 4) + scrollY + "px";
+      }
+      function laterClose() {
+        clearTimeout(tipT);
+        tipT = setTimeout(() => {
+          if (document.activeElement !== ta) tip.hidden = true;
+        }, 250);
+      }
+      const isNi = (t) => t.classList && t.classList.contains("ni");
+      for (const id of ["bal", "dy"]) {
+        $(id).addEventListener("mouseover", (e) => {
+          if (isNi(e.target)) openTip(e.target);
+        });
+        $(id).addEventListener("mouseout", (e) => {
+          if (isNi(e.target)) laterClose();
+        });
+        $(id).addEventListener("click", (e) => {
+          if (isNi(e.target)) {
+            openTip(e.target);
+            ta.focus();
+          }
+        });
+      }
+      tip.onmouseenter = () => clearTimeout(tipT);
+      tip.onmouseleave = laterClose;
+      document.addEventListener("pointerdown", (e) => {
+        if (!tip.contains(e.target) && !isNi(e.target)) {
+          ta.blur();
+          tip.hidden = true;
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          ta.blur();
+          tip.hidden = true;
+        }
+      });
+      ta.oninput = () => {
+        if (typeof tipA === "number") {
+          const x = st.e.find((e) => e.id === tipA);
+          if (!x) return;
+          x.n = ta.value.trim() ? ta.value : "";
+          x.q = ""; // ghi chú tự viết, không bị dọn
+          document
+            .querySelectorAll(`[data-j="${tipA}"]`)
+            .forEach((b) => b.classList.toggle("has", !!x.n));
+          save(1500);
+          return;
+        }
+        setNote(tipA, tipD, ta.value);
+        tip.querySelector("b").textContent = tipTitle(tipA, tipD);
+        document
+          .querySelectorAll(`[data-i="${encodeURIComponent(tipA)}"]`)
+          .forEach((b) => b.classList.toggle("has", !!noteAt(tipA, tipD)));
+        save(1500);
+      };
+
+      /* manual form */
+      function opts(v, keep) {
+        return ALL()
+          .filter((a) => !gone(a) || (keep && a === v))
+          .map((a) => `<option${a === v ? " selected" : ""}>${a}</option>`)
+          .join("");
+      }
+      function mrow(a) {
+        const r = document.createElement("div");
+        r.className = "row";
+        r.style.marginTop = "8px";
+        r.innerHTML = `<select>${opts(a, true)}</select><input class="sm" inputmode="decimal" placeholder="±Số tiền"><button class="x" type="button" style="flex:0 0 28px">✕</button>`;
+        r.querySelector("button").onclick = () => {
+          if ($("ml").children.length > 2) {
+            r.remove();
+            manLive();
+          }
+        };
+        $("ml").appendChild(r);
+        manLive();
+      }
+      function resetMan() {
+        $("ml").innerHTML = "";
+        mrow();
+        mrow();
+      }
+      function manLegs() {
+        const l = [];
+        for (const r of $("ml").children) {
+          const i = r.querySelector("input");
+          let v = pnum(i.value);
+          if (v !== null) l.push([r.querySelector("select").value, v]);
+        }
+        return l;
+      }
+      function manLive() {
+        const l = manLegs(),
+          d = diff(l),
+          el = $("md"),
+          b = $("mg");
+        if (!el) return;
+        if (l.length < 2) {
+          el.innerHTML =
+            '<span class="mu">Nhập ít nhất 2 dòng có số tiền (có dấu − nếu giảm).</span>';
+          b.disabled = true;
+        } else if (d) {
+          el.innerHTML = `<span class="err">Chưa cân, lệch ${fmt(d)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ. Chưa thể ghi.</span>`;
+          b.disabled = true;
+        } else {
+          el.innerHTML = '<span class="pos">✓ Cân bằng, có thể ghi.</span>';
+          b.disabled = false;
+        }
+      }
+      $("ml").addEventListener("input", manLive);
+      $("ml").addEventListener("change", manLive);
+      function refreshSel() {
+        [...$("ml").querySelectorAll("select")].forEach((s) => {
+          const v = s.value;
+          s.innerHTML = opts(v, true);
+        });
+      }
+      $("mr").onclick = () => mrow();
+
+      /* preset */
+      function renderPre() {
+        $("pc").innerHTML = (st.pre || [])
+          .map((p, i) => `<button type="button" class="btn xs" data-p="${i}">${esc(p.name)}</button>`)
+          .join("");
+      }
+      $("pc").onclick = (e) => {
+        const p = st.pre[e.target.dataset.p];
+        if (!p) return;
+        const x = p.l.find((r) => gone(r.a));
+        if (x) {
+          $("me").textContent = `Preset dùng tài khoản đã xóa “${x.a}”. Sửa preset trong Cài đặt.`;
+          return;
+        }
+        $("mm").value = p.m;
+        $("me").textContent = "";
+        $("ml").innerHTML = "";
+        p.l.forEach((r) => mrow(r.a));
+        $("ml").querySelector("input").focus();
+      };
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+      function pnum(s) {
+        const v = parseFloat(String(s).replace(/−/g, "-").replace(/\./g, "").replace(",", "."));
+        return isNaN(v) ? null : v;
+      }
+      // Ghi chú riêng cho từng ngày, lưu cùng sổ và đồng bộ nếu có bật đồng bộ.
+      function renderNotes() {
+        const d = $("dt").value || today();
+        const box = $("dayNotes");
+        if (!box) return;
+        box.value = (st.notes && st.notes[d]) || "";
+        box.dataset.date = d;
+      }
+      $("dayNotes").addEventListener("input", () => {
+        const d = $("dt").value || today();
+        st.notes = st.notes || {};
+        const value = $("dayNotes").value;
+        if (value.trim()) st.notes[d] = value;
+        else delete st.notes[d];
+        save(1500);
+      });
+      $("dayNotes").addEventListener("blur", () => {
+        if (dirty && COL && ready) { clearTimeout(ft); flush(); }
+      });
+
+      /* sửa giao dịch đã ghi: nạp vào form nhập thủ công, lưu thì thay đúng giao dịch đó */
+      let editId = null;
+      const fnum = (v) => String(v).replace(".", ",");
+      function stopEdit() {
+        editId = null;
+        $("eb").classList.add("hide");
+        $("mg").textContent = "Ghi giao dịch";
+      }
+      function startEdit(id) {
+        const x = st.e.find((e) => e.id === id);
+        if (!x) return;
+        editId = id;
+        $("man").open = true;
+        $("mm").value = x.m;
+        $("mn").value = x.n || "";
+        $("ml").innerHTML = "";
+        x.l.forEach(([a, v]) => {
+          mrow(a);
+          $("ml").lastChild.querySelector("input").value = fnum(v);
+        });
+        while ($("ml").children.length < 2) mrow();
+        $("eb").classList.remove("hide");
+        $("eb").innerHTML = `<div class="row"><b style="flex:1">Đang sửa giao dịch “${esc(x.m)}”</b><button class="btn xs" id="ex2" type="button" style="flex:0 0 auto;padding:6px 12px">Hủy sửa</button></div>
+          <label class="mu" style="display:block;margin-top:6px">Ngày<input type="date" id="ed" value="${x.d}"></label>`;
+        dmyBox($("ed"));
+        $("ex2").onclick = () => {
+          stopEdit();
+          $("mm").value = $("mn").value = "";
+          $("me").textContent = "";
+          resetMan();
+        };
+        $("mg").textContent = "Lưu thay đổi";
+        manLive();
+        $("man").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      $("mg").onclick = () => {
+        const l = manLegs();
+        const e = $("me");
+        if (!$("mm").value.trim() || l.length < 2) {
+          e.textContent = "Cần nhập Mục và ít nhất 2 dòng có số tiền (có dấu − nếu giảm).";
+          return;
+        }
+        const d = diff(l);
+        if (d) {
+          e.textContent = `Chưa cân, lệch ${fmt(d)}: tổng thay đổi tài sản phải bằng thay đổi nợ + quỹ.`;
+          return;
+        }
+        if (editId !== null) {
+          const x = st.e.find((e) => e.id === editId);
+          if (x) {
+            x.m = $("mm").value.trim();
+            x.l = l;
+            x.n = $("mn").value.trim();
+            x.d = $("ed").value || x.d;
+            x.q = "";
+            $("dt").value = x.d;
+            save();
+            render();
+          }
+          stopEdit();
+          ["mm", "mn"].forEach((i) => ($(i).value = ""));
+          resetMan();
+          e.innerHTML = '<span class="pos">Đã lưu thay đổi ✓</span>';
+          return;
+        }
+        add($("mm").value.trim(), l, $("mn").value.trim());
+        ["mm", "mn"].forEach((i) => ($(i).value = ""));
+        resetMan();
+        e.innerHTML = '<span class="pos">Đã ghi ✓</span>';
+      };
+
+      /* settings */
+      let smsg = "";
+      // bản nháp preset giữ ngoài DOM để không mất khi trang vẽ lại (đồng bộ…)
+      const newDraft = () => ({
+        i: -1,
+        name: "",
+        m: "",
+        l: [
+          { a: LIVE()[0] },
+          { a: LIVE()[0] },
+        ],
+      });
+      let pd = null;
+      function preCard() {
+        pd = pd || newDraft();
+        const list = (st.pre || [])
+          .map(
+            (p, i) =>
+              `<div class="e"><div class="b"><b>${esc(p.name)}</b><div class="mu">${p.l.map((r) => `${esc(r.a)}`).join(" · ")}</div></div>
+              <button class="x" data-pe="${i}">Sửa</button><button class="x" data-px="${i}">${arm === "p" + i ? "Xóa thật?" : "Xóa"}</button></div>`,
+          )
+          .join("");
+        const rows = pd.l
+          .map(
+            (r, i) =>
+              `<div class="row" style="margin-top:8px"><select data-la="${i}">${opts(r.a, true)}</select>
+              <button class="x" type="button" data-ld="${i}" style="flex:0 0 28px">✕</button></div>`,
+          )
+          .join("");
+        return `<div class="card"><div class="sec"><span>Preset nhập thủ công</span></div>${list}
+          <div class="gt" style="margin-top:12px">${pd.i < 0 ? "Thêm preset" : "Sửa preset"}</div>
+          <input id="pn" placeholder="Tên nút (vd: Trả nợ)" value="${esc(pd.name)}">
+          <div style="margin-top:8px"><input id="pm" placeholder="Mục (bỏ trống thì lấy tên nút)" value="${esc(pd.m)}"></div>
+          ${rows}
+          <button class="btn" id="pa" type="button" style="margin-top:8px">+ Thêm dòng</button>
+          <div class="row" style="margin-top:8px"><button class="btn p" id="pb">Lưu preset</button>${pd.i < 0 ? "" : '<button class="btn" id="pq">Hủy</button>'}</div></div>`;
+      }
+      function preInput(e) {
+        const t = e.target;
+        if (!pd) return;
+        if (t.id === "pn") pd.name = t.value;
+        if (t.id === "pm") pd.m = t.value;
+        if (t.dataset.la !== undefined) pd.l[t.dataset.la].a = t.value;
+      }
+      $("set").addEventListener("input", preInput);
+      $("set").addEventListener("change", preInput);
+      function preClick(t) {
+        const d = t.dataset;
+        if (d.pe !== undefined) {
+          const p = st.pre[d.pe];
+          pd = { i: +d.pe, name: p.name, m: p.m, l: p.l.map((r) => ({ ...r })) };
+        } else if (d.px !== undefined) {
+          if (arm === "p" + d.px) {
+            st.pre.splice(+d.px, 1);
+            arm = "";
+            pd = null;
+            save();
+          } else arm = "p" + d.px;
+        } else if (d.ld !== undefined) {
+          if (pd.l.length > 2) pd.l.splice(+d.ld, 1);
+        } else if (t.id === "pa") pd.l.push({ a: LIVE()[0] });
+        else if (t.id === "pq") pd = null;
+        else if (t.id === "pb") {
+          const name = pd.name.trim();
+          if (!name || pd.l.length < 2) smsg = "Cần tên preset và ít nhất 2 dòng.";
+          else {
+            const p = { name, m: pd.m.trim() || name, l: pd.l.map((r) => ({ a: r.a })) };
+            if (pd.i >= 0 && st.pre[pd.i]) st.pre[pd.i] = p;
+            else st.pre.push(p);
+            pd = null;
+            smsg = `Đã lưu preset “${esc(name)}”.`;
+            save();
+          }
+        } else return false;
+        renderSet();
+        renderPre();
+        return true;
+      }
+      let warn = null,
+        ed = null,
+        edv = "",
+        eda = "";
+      function saveName() {
+        const a = ed,
+          n = cap(edv.trim()) || a,
+          al = [...new Set(eda.split(",").map((k) => norm(k.trim())).filter(Boolean))],
+          map = amap(),
+          dup = al.find((k) => map[k] && map[k] !== a && st.al[k] !== a);
+        if (/[<>"]/.test(n)) smsg = 'Tên không được chứa < > "';
+        else if (ALL().some((x) => x !== a && norm(x) === norm(n))) smsg = `“${esc(n)}” đã có trong sổ.`;
+        else if (dup) smsg = `Tên tắt “${esc(dup)}” đang dùng cho ${esc(map[dup])}.`;
+        else {
+          if (n !== a) renameAcct(a, n);
+          for (const k of Object.keys(st.al)) if (st.al[k] === n) delete st.al[k];
+          al.forEach((k) => (st.al[k] = n));
+          ed = null;
+          pd = null;
+          resetMan();
+          smsg = `Đã lưu “${esc(n)}”.`;
+          save();
+          render();
+        }
+        renderSet();
+      }
+      $("set").addEventListener("input", (e) => {
+        if (e.target.id === "en") edv = e.target.value;
+        if (e.target.id === "ea") eda = e.target.value;
+      });
+      $("set").addEventListener("keydown", (e) => {
+        if ((e.target.id === "en" || e.target.id === "ea") && e.key === "Enter") saveName();
+      });
+      // kéo thả đổi thứ tự trong cùng nhóm (chuột và cảm ứng)
+      $("set").addEventListener("pointerdown", (e) => {
+        if (!e.target.classList.contains("dg")) return;
+        e.preventDefault();
+        const row = e.target.parentNode,
+          box = row.parentNode,
+          g = box.dataset.list;
+        row.classList.add("on");
+        const move = (ev) => {
+          const next = [...box.querySelectorAll(".ar")].find((c) => {
+            if (c === row) return false;
+            const r = c.getBoundingClientRect();
+            return ev.clientY < r.top + r.height / 2;
+          });
+          box.insertBefore(row, next || null);
+        };
+        const up = () => {
+          removeEventListener("pointermove", move);
+          removeEventListener("pointerup", up);
+          removeEventListener("pointercancel", up);
+          row.classList.remove("on");
+          if (!box.isConnected) return;
+          const order = [...box.querySelectorAll(".ar")].map((c) => decodeURIComponent(c.dataset.n));
+          if (order.join("\n") === st.acc[g].filter((a) => !gone(a)).join("\n")) return;
+          st.acc[g] = [...order, ...st.acc[g].filter(gone)];
+          save();
+          resetMan();
+          render();
+          renderSet();
+        };
+        addEventListener("pointermove", move);
+        addEventListener("pointerup", up);
+        addEventListener("pointercancel", up);
+      });
+      let rd = null; // mục đang sửa
+      const ruleInput = (e) => {
+        const key = { ek: "k", em: "m", ef: "f" }[e.target.id];
+        if (rd && key) rd[key] = e.target.value;
+      };
+      $("set").addEventListener("input", ruleInput);
+      $("set").addEventListener("change", ruleInput);
+      function renderSet() {
+        const G = [
+          ["A", "Tài sản"],
+          ["L", "Nợ phải trả"],
+          ["E", "Vốn chủ sở hữu (các quỹ)"],
+        ];
+        $("set").innerHTML =
+          `<div style="margin-bottom:10px"><a class="btn xs" href="https://docs.google.com/document/d/1FpSIfba2DkQYr_d1j0azBUfoj2uH29jbK13xHYNXhcQ/edit?usp=sharing" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;width:auto;padding:6px 14px">Hướng dẫn sử dụng ↗</a></div>
+            ${FIREBASE_CONFIG && fbUser ? `<div class="card"><div class="sec"><span>Sao lưu và đồng bộ</span></div><div class="mu" style="margin-bottom:8px">Tài khoản: ${esc(authUsernameFromUser(fbUser))}<br><span id="setSyncTxt">${esc(syncText())}</span></div><button class="btn" id="gout" style="width:100%">Đăng xuất</button></div>` : ""}
+            <div class="card"><div class="sec"><span>Tài khoản trong bảng số dư</span></div>` +
+          G.map(
+            ([g, t]) =>
+              `<div class="gt">${t}</div><div data-list="${g}">` +
+              st.acc[g]
+                .filter((a) => !gone(a))
+                .map((a) => {
+                  const k = encodeURIComponent(a);
+                  return ed === a
+                    ? `<div class="ar" data-n="${k}"><span class="ef"><input id="en" value="${esc(edv)}" placeholder="Tên tài khoản"><input id="ea" value="${esc(eda)}" placeholder="Tên gọi tắt, cách nhau dấu phẩy"></span><button class="x" data-es="1">Lưu</button><button class="x" data-eq="1">Hủy</button></div>`
+                    : `<div class="ar" data-n="${k}"><span class="dg" title="Kéo để sắp xếp">⠿</span><span class="an">${esc(a)}</span><button class="x" data-en="${k}">Sửa</button><button class="x" data-a="${k}" data-g="${g}">${arm === "a" + a ? "Xóa?" : "✕"}</button></div>${warn === a && leftIn(a) ? `<div class="aw">${esc(leftMsg(a))}</div>` : ""}`;
+                })
+                .join("") +
+              `</div>`,
+          ).join("") +
+          (ALL().some(gone)
+            ? `<details style="margin-top:12px"><summary class="mu">Đã xóa (giữ lịch sử)</summary>${ALL()
+                .filter(gone)
+                .map((a) => `<div class="ar"><span class="an">${esc(a)}</span><button class="x" data-back="${encodeURIComponent(a)}">Khôi phục</button></div>`)
+                .join("")}</details>`
+            : "") +
+          `<div class="gt" style="margin-top:12px">Thêm tài khoản</div>
+            <div class="row"><input id="na" placeholder="Tên (vd: Momo)"><select id="ng" style="flex:0 0 150px"><option value="A">Tài sản</option><option value="L">Nợ phải trả</option><option value="E">Vốn chủ / quỹ</option></select></div>
+ <div class="row" style="margin-top:8px"><input id="no" inputmode="decimal" placeholder="Số dư đầu kỳ (nếu có)"><input id="nl" placeholder="Tên gọi tắt, cách nhau dấu phẩy"></div>
+ <button class="btn p" id="nb" style="margin-top:8px;width:100%">Thêm tài khoản</button><div class="mu" style="margin-top:6px">Số dư đầu kỳ tự đối ứng với “${OFFN()}” để bảng vẫn cân.</div></div>
+ <div class="card"><div class="sec"><span>Mục và từ khóa</span></div>
+   <div class="mu" style="margin-bottom:6px">Khi lệnh có từ khóa, app ghi vào mục và trừ quỹ tương ứng.</div>` +
+          st.rules
+            .map((r, i) =>
+              rd && rd.i === i
+                ? `<div style="padding:8px 0"><input id="ek" value="${esc(rd.k)}" placeholder="Từ khóa, cách nhau dấu phẩy">
+                   <div class="row" style="margin-top:8px"><input id="em" value="${esc(rd.m)}" placeholder="Tên mục"><select id="ef">${st.acc.E.filter((a) => !gone(a) || a === rd.f).map((a) => `<option${a === rd.f ? " selected" : ""}>${a}</option>`).join("")}</select></div>
+                   <div class="row" style="margin-top:8px"><button class="btn p" data-rsave="1">Lưu</button><button class="btn" data-rquit="1">Hủy</button></div></div>`
+                : `<div class="e"><div class="b"><b>${r.k.join(", ")}</b><div class="mu">→ Mục ${r.m} · trừ ${r.f}</div></div>
+                  <button class="x" data-redit="${i}">Sửa</button><button class="x" data-r="${i}">${arm === "r" + i ? "Xóa thật?" : "Xóa"}</button></div>`,
+            )
+            .join("") +
+          `<div class="gt" style="margin-top:12px">Thêm mục</div><input id="rk" placeholder="Từ khóa, cách nhau dấu phẩy (vd: ca phe, tra sua)"><div class="row" style="margin-top:8px"><input id="rm" placeholder="Tên mục (vd: Cafe)"><select id="rf">${st.acc.E.filter((a) => !gone(a)).map((a) => `<option>${a}</option>`).join("")}</select></div>
+            <button class="btn p" id="rb" style="margin-top:8px;width:100%">Thêm mục</button></div>
+ ${preCard()}
+ <div class="card"><div class="sec"><span>Dữ liệu</span></div>
+ <div class="row"><button class="btn" id="bx">Xuất sao lưu (.json)</button><button class="btn" id="bi">Nhập sao lưu</button></div>
+ <button type="button" class="btn hold" id="rs" style="margin-top:8px;width:100%"><span>Nhấn giữ để xóa toàn bộ dữ liệu sổ</span></button></div>` +
+ 
+          (smsg ? `<div class="ok">${smsg}</div>` : "");
+      }
+      $("set").onclick = (e) => {
+        const t = e.target,
+          A = t.dataset.a ? decodeURIComponent(t.dataset.a) : null;
+        smsg = "";
+        // bấm nút khác thì tắt cảnh báo
+        if (warn && t.closest("button")) {
+          warn = null;
+          if (!t.dataset.a) setTimeout(renderSet);
+        }
+        if (t.id === "gout") return void fbSignOut();
+        if (preClick(t)) return;
+        if (t.dataset.back) {
+          const a = decodeURIComponent(t.dataset.back);
+          delete st.hid[a];
+          smsg = `Đã khôi phục “${a}”.`;
+          save();
+          render();
+          renderSet();
+          return;
+        }
+        if (t.dataset.en) {
+          ed = edv = decodeURIComponent(t.dataset.en);
+          eda = Object.keys(st.al)
+            .filter((k) => st.al[k] === ed)
+            .join(", ");
+          renderSet();
+          $("en").focus();
+          return;
+        }
+        if (t.dataset.es) return saveName();
+        if (t.dataset.eq) {
+          ed = null;
+          return renderSet();
+        }
+        if (A) {
+          if (leftIn(A)) {
+            arm = "";
+            warn = A;
+            renderSet();
+            return;
+          }
+          if (arm !== "a" + A) {
+            arm = "a" + A;
+            smsg = acctDesc(A) + " Bấm “Xóa?” lần nữa để xóa.";
+            renderSet();
+            return;
+          }
+          arm = "";
+          const sm = simulate(() => delAcct(A));
+          if (sm.post !== 0 && sm.post !== sm.pre) {
+            smsg = `Xóa “${A}” sẽ làm lệch sổ ${fmt(sm.post)}, không thực hiện. Gõ “đặt số dư đầu ${A} 0” trước rồi xóa.`;
+            renderSet();
+            return;
+          }
+          delAcct(A);
+          pd = null;
+          resetMan();
+          smsg = `Đã xóa “${A}”.`;
+          save();
+          render();
+          return;
+        }
+        if (t.dataset.redit !== undefined) {
+          const r = st.rules[t.dataset.redit];
+          rd = { i: +t.dataset.redit, k: r.k.join(", "), m: r.m, f: r.f };
+          renderSet();
+          return;
+        }
+        if (t.dataset.rquit) {
+          rd = null;
+          renderSet();
+          return;
+        }
+        if (t.dataset.rsave) {
+          const k = rd.k.split(",").map((x) => norm(x.trim())).filter(Boolean);
+          if (!k.length || !rd.m.trim()) smsg = "Cần ít nhất 1 từ khóa và tên mục.";
+          else {
+            Object.assign(st.rules[rd.i], { k, m: rd.m.trim(), f: rd.f });
+            rd = null;
+            smsg = "Đã lưu mục.";
+            save();
+          }
+          renderSet();
+          return;
+        }
+        if (t.dataset.r !== undefined) {
+          rd = null;
+          const i = +t.dataset.r;
+          if (arm === "r" + i) {
+            st.rules.splice(i, 1);
+            arm = "";
+            save();
+          } else arm = "r" + i;
+          renderSet();
+          return;
+        }
+        if (t.id === "nb") {
+          const n = $("na").value.trim();
+          if (!n) {
+            smsg = "Nhập tên tài khoản.";
+            renderSet();
+            return;
+          }
+          if (ALL().some((a) => norm(a) === norm(n))) {
+            smsg = "Tên này đã có.";
+            renderSet();
+            return;
+          }
+          const g = $("ng").value,
+            o = $("no").value.trim() ? pnum($("no").value) : 0;
+          addAcct(
+            n,
+            g,
+            o || 0,
+            $("nl")
+              .value.split(",")
+              .map((s) => norm(s.trim()))
+              .filter(Boolean),
+          );
+          smsg = `Đã thêm “${n}”${o && st.acc.E.includes(OFFN()) ? `, số dư đầu kỳ đã đối ứng với ${OFFN()} để bảng vẫn cân` : ""}.`;
+          save();
+          render();
+          return;
+        }
+        if (t.id === "rb") {
+          const k = $("rk")
+              .value.split(",")
+              .map((s) => norm(s.trim()))
+              .filter(Boolean),
+            m = $("rm").value.trim();
+          if (!k.length || !m) {
+            smsg = "Cần nhập từ khóa và tên mục.";
+            renderSet();
+            return;
+          }
+          st.rules.unshift({ k, m, f: $("rf").value });
+          smsg = `Đã thêm mục “${m}”.`;
+          save();
+          renderSet();
+          return;
+        }
+      };
+      /* giữ 3 giây mới xóa, thả sớm thì hủy */
+      /* sao lưu / khôi phục .json */
+      const backupOk = (d) =>
+        d && Array.isArray(d.e) && d.acc && ["A", "L", "E"].every((g) => Array.isArray(d.acc[g])) &&
+        d.e.every((x) => x && Array.isArray(x.l) && typeof x.d === "string");
+      function exportJson() {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: "application/json" }));
+        a.download = `so-chi-tieu_${today()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      function importJson() {
+        const f = document.createElement("input");
+        f.type = "file";
+        f.accept = ".json,application/json";
+        f.onchange = async () => {
+          const file = f.files[0];
+          if (!file) return;
+          let d = null;
+          try {
+            d = JSON.parse(await file.text());
+          } catch (x) {}
+          if (!backupOk(d)) smsg = "File không phải bản sao lưu của app.";
+          else if (!confirm(`Thay toàn bộ sổ hiện tại bằng bản sao lưu (${d.e.length} giao dịch)?`)) return;
+          else {
+            const old = st,
+              b = blank();
+            st = { ...b, ...d, op: d.op || {}, rules: d.rules || b.rules, pre: d.pre || [], al: d.al || {}, off: d.off || {}, notes: d.notes || {} };
+            if (fullDiff() !== 0) {
+              st = old;
+              smsg = "Bản sao lưu bị lệch sổ nên không nhập.";
+            } else {
+              pd = null;
+              resetMan();
+              save();
+              render();
+              smsg = `Đã nhập ${d.e.length} giao dịch.`;
+            }
+          }
+          renderSet();
+        };
+        f.click();
+      }
+      $("set").addEventListener("click", (e) => {
+        if (e.target.id === "bx") exportJson();
+        if (e.target.id === "bi") importJson();
+      });
+      let holdT = 0;
+      function holdStop() {
+        clearTimeout(holdT);
+        holdT = 0;
+        const b = $("rs");
+        if (b) b.classList.remove("go");
+      }
+      function holdStart(b) {
+        if (holdT) return;
+        b.classList.add("go");
+        holdT = setTimeout(() => {
+          holdT = 0;
+          if (!b.isConnected) return;
+          st = blank();
+          pd = null;
+          arm = "";
+          save();
+          smsg = "Đã tạo sổ trống.";
+          render();
+          renderSet();
+        }, 3000);
+      }
+      $("set").addEventListener("pointerdown", (e) => {
+        const b = e.target.closest("#rs");
+        if (!b || e.button) return;
+        b.onpointerleave = holdStop;
+        holdStart(b);
+      });
+      addEventListener("pointerup", holdStop);
+      addEventListener("pointercancel", holdStop);
+      addEventListener("blur", holdStop);
+      $("set").addEventListener("keydown", (e) => {
+        if (e.target.id !== "rs" || (e.key !== " " && e.key !== "Enter")) return;
+        e.preventDefault();
+        if (!e.repeat) holdStart(e.target);
+      });
+      addEventListener("keyup", holdStop);
+      $("set").addEventListener("contextmenu", (e) => {
+        if (e.target.closest("#rs")) e.preventDefault();
+      });
+      const dmy = (d) => d.split("-").reverse().join("/");
+      function loadXlsx() {
+        if (window.ExcelJS) return Promise.resolve();
+        return new Promise((ok, no) => {
+          const c = document.createElement("script");
+          c.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+          c.onload = ok;
+          c.onerror = () => {
+            c.remove();
+            no();
+          };
+          document.head.appendChild(c);
+        });
+      }
+      function buildBook(from, to) {
+        const wb = new ExcelJS.Workbook(),
+          ws = wb.addWorksheet("So chi tieu");
+        ws.columns = [12, 20, 18, 13, 18, 13, 30, 4, 12, 20, 18, 13, 18, 13, 30].map((width) => ({ width }));
+        ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+        const edge = { style: "thin", color: { argb: "FFBFBFBF" } };
+        const cell = (r, c, v, o = {}) => {
+          const x = ws.getCell(r, c);
+          x.value = v;
+          x.border = { top: edge, bottom: edge, left: edge, right: edge };
+          x.font = { bold: !!o.b };
+          x.alignment = { vertical: "middle", horizontal: o.h, wrapText: true };
+          if (o.bg) x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: o.bg } };
+          const n = typeof v === "number" ? v : v && v.result;
+          if (typeof n === "number") x.numFmt = Number.isInteger(n) ? "#,##0" : "#,##0.00";
+          return x;
+        };
+        const merged = (r, a, b, v, o) => {
+          for (let c = a; c <= b; c++) cell(r, c, c === a ? v : null, o);
+          ws.mergeCells(r, a, r, b);
+        };
+        const HEAD = "FF1F5F55",
+          SUB = "FFD9EAD3";
+        const title = (r, t, c = 1) => {
+          merged(r, c, c + 6, t, { b: 1, h: "center", bg: HEAD });
+          ws.getCell(r, c).font = { bold: true, color: { argb: "FFFFFFFF" } };
+        };
+        let row = 1;
+        // bảng cân đối: tài sản bên trái, nguồn vốn bên phải
+        const sheetAt = (d) => {
+          const b = bals(d);
+          title(row++, `BẢNG CÂN ĐỐI KẾ TOÁN đến hết ngày ${dmy(d)} (nghìn đồng)`);
+          merged(row, 1, 2, "TÀI SẢN", { b: 1, bg: SUB });
+          cell(row, 3, "Số tiền", { b: 1, bg: SUB });
+          merged(row, 4, 6, "NGUỒN VỐN", { b: 1, bg: SUB });
+          cell(row++, 7, "Số tiền", { b: 1, bg: SUB });
+          const item = (a) => ({ t: a, v: Math.round(b[a] * 100) / 100 });
+          const shown = (a) => !gone(a) || Math.round(b[a] * 100);
+          const left = st.acc.A.filter(shown).map(item),
+            right = [
+              { t: "Nợ", head: 1 },
+              ...st.acc.L.filter(shown).map(item),
+              { t: "Vốn chủ (các quỹ)", head: 1 },
+              ...st.acc.E.filter(shown).map(item),
+            ];
+          const first = row,
+            n = Math.max(left.length, right.length);
+          for (let i = 0; i < n; i++, row++) {
+            const l = left[i] || {},
+              r = right[i] || {};
+            merged(row, 1, 2, l.t || "", {});
+            const note = (t) => t && noteAt(t, d);
+            if (note(l.t)) ws.getCell(row, 1).note = note(l.t);
+            cell(row, 3, l.t ? l.v : null);
+            merged(row, 4, 6, r.t || "", { b: r.head });
+            cell(row, 7, r.t && !r.head ? r.v : null);
+            if (!r.head && note(r.t)) ws.getCell(row, 4).note = note(r.t);
+          }
+          const total = (col, list) => ({
+            formula: `SUM(${col}${first}:${col}${row - 1})`,
+            result: Math.round(list.reduce((s, x) => s + (x.v || 0), 0) * 100) / 100,
+          });
+          merged(row, 1, 2, "TỔNG TÀI SẢN", { b: 1, bg: SUB });
+          cell(row, 3, total("C", left), { b: 1, bg: SUB });
+          merged(row, 4, 6, "TỔNG NGUỒN VỐN", { b: 1, bg: SUB });
+          cell(row, 7, total("G", right), { b: 1, bg: SUB });
+          row += 2;
+        };
+        sheetAt(from);
+        if (to !== from) sheetAt(to);
+        // nhật ký nằm bên phải, từ cột I
+        row = 1;
+        title(row++, `NHẬT KÝ GIAO DỊCH từ ${dmy(from)} đến ${dmy(to)}`, 9);
+        ["Ngày", "Mục", "TK 1", "Số tiền", "TK 2", "Số tiền", "Ghi chú"].forEach((t, i) =>
+          cell(row, i + 9, t, { b: 1, bg: SUB }),
+        );
+        row++;
+        st.e
+          .filter((x) => x.d >= from && x.d <= to)
+          .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id))
+          .forEach((x) => {
+            for (let i = 0; i < x.l.length; i += 2, row++) {
+              const p = x.l[i],
+                q = x.l[i + 1] || ["", null];
+              [i ? "" : dmy(x.d), i ? "" : x.m, p[0], p[1], q[0], q[1], i ? "" : x.n || ""].forEach(
+                (v, c) => cell(row, c + 9, v),
+              );
+            }
+          });
+        // sheet 2: Báo cáo tổng hợp khách quan theo khoảng ngày đang xuất
+        const rp = wb.addWorksheet("Bao cao");
+        rp.columns = [26, 16, 16, 16, 15, 15].map((width) => ({ width }));
+        rp.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+        const rcell = (r, c, v, o = {}) => {
+          const x = rp.getCell(r, c);
+          x.value = v;
+          x.border = { top: edge, bottom: edge, left: edge, right: edge };
+          x.font = { bold: !!o.b, color: o.color ? { argb: o.color } : undefined };
+          x.alignment = { vertical: "middle", horizontal: o.h, wrapText: true };
+          if (o.bg) x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: o.bg } };
+          if (o.fmt) x.numFmt = o.fmt;
+          else {
+            const n = typeof v === "number" ? v : v && v.result;
+            if (typeof n === "number") x.numFmt = Number.isInteger(n) ? "#,##0" : "#,##0.00";
+          }
+          return x;
+        };
+        const rmerge = (r, a, b, v, o) => {
+          for (let c = a; c <= b; c++) rcell(r, c, c === a ? v : null, o);
+          rp.mergeCells(r, a, r, b);
+        };
+        const rtitle = (r, t) => rmerge(r, 1, 5, t, { b: 1, h: "center", bg: HEAD, color: "FFFFFFFF" });
+        const cur = rangeStats(from, to),
+          days = daysBetween(from, to),
+          prevTo = shift(from, -1),
+          prevFrom = shift(prevTo, -(days - 1)),
+          prv = rangeStats(prevFrom, prevTo),
+          eqOpen = Math.round(st.acc.E.reduce((s, a) => s + (bals(prevTo)[a] || 0), 0) * 100) / 100,
+          eqClose = Math.round(st.acc.E.reduce((s, a) => s + (bals(to)[a] || 0), 0) * 100) / 100,
+          pctDiff = (a, b) => (b ? (a - b) / b : null);
+        let rr = 1;
+        rtitle(rr++, `BÁO CÁO THU CHI từ ${dmy(from)} đến ${dmy(to)} (nghìn đồng)`);
+        // 1. Tổng quan & so sánh cùng số ngày kỳ trước
+        ["Chỉ tiêu", `Kỳ này (${days} ngày)`, `Cùng số ngày kỳ trước`, "Chênh lệch", "Tỷ lệ"].forEach((t, i) =>
+          rcell(rr, i + 1, t, { b: 1, bg: SUB, h: i ? "right" : "left" }),
+        );
+        rr++;
+        const addCmp = (lbl, v1, v2, isBold) => {
+          const d = Math.round((v1 - v2) * 100) / 100, p = pctDiff(v1, v2);
+          rcell(rr, 1, lbl, { b: isBold });
+          rcell(rr, 2, v1, { b: isBold });
+          rcell(rr, 3, v2, { b: isBold });
+          rcell(rr, 4, { formula: `B${rr}-C${rr}`, result: d }, { b: isBold });
+          rcell(rr, 5, p === null ? "—" : p, { b: isBold, fmt: p === null ? undefined : "0.0%", h: "right" });
+          rr++;
+        };
+        addCmp("Tổng thu", cur.inc, prv.inc, true);
+        addCmp("  • Thu chính (Lương)", cur.incMain, prv.incMain, false);
+        addCmp("  • Thu khác / bất thường", cur.incOther, prv.incOther, false);
+        addCmp("Tổng chi", cur.out, prv.out, true);
+        addCmp("Chênh lệch (Thu − Chi)", cur.net, prv.net, true);
+        addCmp("Chi trung bình / ngày", Math.round((cur.out / days) * 100) / 100, Math.round((prv.out / days) * 100) / 100, false);
+        rcell(rr, 1, "Số giao dịch");
+        rcell(rr, 2, cur.count);
+        rcell(rr, 3, prv.count);
+        rcell(rr, 4, { formula: `B${rr}-C${rr}`, result: cur.count - prv.count });
+        rcell(rr, 5, "—", { h: "right" });
+        rr++;
+        const eqStartRow = rr;
+        rcell(rr, 1, `Vốn chủ đầu kỳ (${dmy(prevTo)})`);
+        rcell(rr, 2, eqOpen);
+        rcell(rr, 3, null); rcell(rr, 4, null); rcell(rr, 5, null);
+        rr++;
+        rcell(rr, 1, `Vốn chủ cuối kỳ (${dmy(to)})`);
+        rcell(rr, 2, eqClose);
+        rcell(rr, 3, null); rcell(rr, 4, null); rcell(rr, 5, null);
+        rr++;
+        rcell(rr, 1, "Biến động Vốn chủ (Cuối − Đầu)", { b: 1, bg: SUB });
+        rcell(rr, 2, { formula: `B${eqStartRow + 1}-B${eqStartRow}`, result: Math.round((eqClose - eqOpen) * 100) / 100 }, { b: 1, bg: SUB });
+        rcell(rr, 3, null, { bg: SUB }); rcell(rr, 4, null, { bg: SUB }); rcell(rr, 5, null, { bg: SUB });
+        rr += 2;
+        // 2. Chi tiêu theo mục
+        rtitle(rr++, "CHI TIÊU THEO MỤC");
+        ["Mục", "Số lần", "Số tiền", "Tỷ trọng", "TB / lần"].forEach((t, i) =>
+          rcell(rr, i + 1, t, { b: 1, bg: SUB, h: i ? "right" : "left" }),
+        );
+        rr++;
+        const catRows = Object.entries(cur.byCat).sort((a, b) => b[1].a - a[1].a);
+        const catFirst = rr;
+        if (catRows.length) {
+          catRows.forEach(([m, o]) => {
+            rcell(rr, 1, m);
+            rcell(rr, 2, o.n);
+            rcell(rr, 3, Math.round(o.a * 100) / 100);
+            rcell(rr, 4, cur.out ? o.a / cur.out : 0, { fmt: "0.0%" });
+            rcell(rr, 5, o.n ? Math.round((o.a / o.n) * 100) / 100 : 0);
+            rr++;
+          });
+          rcell(rr, 1, "TỔNG CHI", { b: 1, bg: SUB });
+          rcell(rr, 2, { formula: `SUM(B${catFirst}:B${rr - 1})`, result: catRows.reduce((s, [, o]) => s + o.n, 0) }, { b: 1, bg: SUB });
+          rcell(rr, 3, { formula: `SUM(C${catFirst}:C${rr - 1})`, result: cur.out }, { b: 1, bg: SUB });
+          rcell(rr, 4, cur.out ? { formula: `SUM(D${catFirst}:D${rr - 1})`, result: 1 } : 0, { b: 1, bg: SUB, fmt: "0.0%" });
+          rcell(rr, 5, null, { bg: SUB });
+          rr++;
+        } else {
+          rmerge(rr++, 1, 5, "Không có khoản chi trong khoảng ngày này.");
+        }
+        rr++;
+        // 3. Biến động & chi tiêu theo quỹ
+        rtitle(rr++, "BIẾN ĐỘNG VÀ CHI TIÊU THEO QUỸ");
+        ["Quỹ", "Tăng", "Giảm", "Ròng", "Tỷ trọng chi"].forEach((t, i) =>
+          rcell(rr, i + 1, t, { b: 1, bg: SUB, h: i ? "right" : "left" }),
+        );
+        rr++;
+        const fRows = Object.entries(cur.fundFlow).sort((a, b) => (b[1].out + b[1].inc) - (a[1].out + a[1].inc));
+        const fFirst = rr;
+        if (fRows.length) {
+          fRows.forEach(([a, f]) => {
+            const inc = Math.round(f.inc * 100) / 100, out = Math.round(f.out * 100) / 100;
+            const fOut = cur.byFundOut[a] || 0;
+            rcell(rr, 1, a);
+            rcell(rr, 2, inc);
+            rcell(rr, 3, out);
+            rcell(rr, 4, { formula: `B${rr}-C${rr}`, result: Math.round((inc - out) * 100) / 100 });
+            rcell(rr, 5, cur.out ? fOut / cur.out : 0, { fmt: "0.0%" });
+            rr++;
+          });
+          const fOutSum = fRows.reduce((s, [a]) => s + (cur.byFundOut[a] || 0), 0);
+          rcell(rr, 1, "TỔNG", { b: 1, bg: SUB });
+          rcell(rr, 2, { formula: `SUM(B${fFirst}:B${rr - 1})`, result: Math.round(fRows.reduce((s, [, f]) => s + f.inc, 0) * 100) / 100 }, { b: 1, bg: SUB });
+          rcell(rr, 3, { formula: `SUM(C${fFirst}:C${rr - 1})`, result: Math.round(fRows.reduce((s, [, f]) => s + f.out, 0) * 100) / 100 }, { b: 1, bg: SUB });
+          rcell(rr, 4, { formula: `B${rr}-C${rr}`, result: Math.round(fRows.reduce((s, [, f]) => s + f.inc - f.out, 0) * 100) / 100 }, { b: 1, bg: SUB });
+          rcell(rr, 5, cur.out ? { formula: `SUM(E${fFirst}:E${rr - 1})`, result: Math.round((fOutSum / cur.out) * 10000) / 10000 } : 0, { b: 1, bg: SUB, fmt: "0.0%" });
+        } else {
+          rmerge(rr++, 1, 5, "Không có biến động quỹ trong khoảng ngày này.");
+        }
+        return wb;
+      }
+      async function exportXlsx(from, to) {
+        const btn = $("stxl");
+        if (!from || !to) return;
+        if (from > to) [from, to] = [to, from];
+        if (btn) btn.disabled = true;
+        try {
+          await loadXlsx();
+          const buf = await buildBook(from, to).xlsx.writeBuffer();
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([buf]));
+          a.download = `so-chi-tieu_${from}_${to}.xlsx`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          showStatMsg(`Đã xuất file Excel (${dmy(from)} → ${dmy(to)}) ✓`, "ok");
+        } catch (x) {
+          showStatMsg("Không xuất được file Excel. Kiểm tra mạng rồi thử lại.", "err");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+      /* sổ cũ có “Tiền mặt ban đầu”: gộp vào Lương (cùng là quỹ, tổng không đổi nên sổ vẫn cân) */
+      function mergeLegacy() {
+        const old = "Tiền mặt ban đầu";
+        if (!st.acc.E.includes(old)) return false;
+        const to = D("Lương") === old ? "Lương" : D("Lương");
+        if (!st.acc.E.includes(to)) st.acc.E.push(to);
+        st.e.forEach((x) => x.l.forEach((l) => l[0] === old && (l[0] = to)));
+        st.op[to] = (st.op[to] || 0) + (st.op[old] || 0);
+        delete st.op[old];
+        st.acc.E = st.acc.E.filter((a) => a !== old);
+        for (const k of Object.keys(st.al)) if (st.al[k] === old) st.al[k] = to;
+        st.rules.forEach((r) => r.f === old && (r.f = to));
+        (st.pre || []).forEach((p) => p.l.forEach((r) => r.a === old && (r.a = to)));
+        if (st.an) delete st.an[old];
+        if (st.hid) delete st.hid[old];
+        return true;
+      }
+      /* ---------- thống kê theo kỳ (Tháng / Quý / Năm / Khoảng ngày) ---------- */
+      let statMode = "month", statFrom = "", statTo = "", statMsg = "", statMsgCls = "", statMsgT = 0;
+      function showStatMsg(msg, cls) {
+        statMsg = msg;
+        statMsgCls = cls || "";
+        clearTimeout(statMsgT);
+        let el = $("stmsg");
+        if (!el && $("stat") && $("stat").firstElementChild) {
+          el = document.createElement("div");
+          el.id = "stmsg";
+          $("stat").firstElementChild.after(el);
+        }
+        if (el) {
+          el.className = "stat-msg" + (statMsgCls ? " " + statMsgCls : "");
+          el.textContent = statMsg;
+        }
+        statMsgT = setTimeout(() => {
+          statMsg = statMsgCls = "";
+          const cur = $("stmsg");
+          if (cur) cur.remove();
+        }, 3200);
+      }
+      function shiftYm(ym, n) {
+        let [y, m] = ym.split("-").map(Number);
+        m += n;
+        while (m > 12) { m -= 12; y++; }
+        while (m < 1) { m += 12; y--; }
+        return y + "-" + pad(m);
+      }
+      const curAnchorYm = () => today().slice(0, 7);
+      let statYm = curAnchorYm();
+      const daysBetween = (a, b) => Math.max(1, Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000) + 1);
+      function periodOf(mode, anchorYm) {
+        const [y, m] = anchorYm.split("-").map(Number);
+        const monthSpan = (ym) => {
+          const [yy, mm] = ym.split("-").map(Number);
+          const last = new Date(yy, mm, 0).getDate();
+          return { from: `${ym}-01`, to: `${ym}-${pad(last)}` };
+        };
+        if (mode === "quarter") {
+          const q = Math.floor((m - 1) / 3) + 1;
+          const m1 = (q - 1) * 3 + 1;
+          const s = monthSpan(`${y}-${pad(m1)}`), e = monthSpan(`${y}-${pad(m1 + 2)}`);
+          return { from: s.from, to: e.to, label: `Quý ${q}/${y}`, sub: `${dmy(s.from)} → ${dmy(e.to)}` };
+        }
+        if (mode === "year") {
+          return { from: `${y}-01-01`, to: `${y}-12-31`, label: `Năm ${y}`, sub: "" };
+        }
+        const sp = monthSpan(anchorYm);
+        return { from: sp.from, to: sp.to, label: `Tháng ${m}/${y}`, sub: "" };
+      }
+      function rangeStats(from, to) {
+        let inc = 0, incMain = 0, incOther = 0, out = 0, count = 0;
+        const byCat = {}, byFundOut = {}, fundFlow = {};
+        const salAcc = D("Lương");
+        const addFlow = (a, v) => {
+          const f = fundFlow[a] || (fundFlow[a] = { inc: 0, out: 0 });
+          if (v > 0) f.inc += v;
+          else if (v < 0) f.out += -v;
+        };
+        for (const x of st.e) {
+          if (!x.d || x.d < from || x.d > to) continue;
+          count++;
+          const h = human(x);
+          if (h.c === "in") {
+            inc += h.a;
+            const isSal = norm(x.m || "").includes("luong") || x.l.some(([acc]) => acc === salAcc);
+            if (isSal) incMain += h.a;
+            else incOther += h.a;
+          } else if (h.c === "ex") {
+            const amt = -h.a;
+            out += amt;
+            const c = byCat[x.m] || (byCat[x.m] = { a: 0, n: 0 });
+            c.a += amt;
+            c.n++;
+            for (const [acc, v] of x.l) {
+              if (isE(acc) && v < 0) byFundOut[acc] = (byFundOut[acc] || 0) + (-v);
+            }
+          }
+          for (const [acc, v] of x.l) {
+            if (isE(acc)) addFlow(acc, v);
+          }
+        }
+        const r2 = (v) => Math.round(v * 100) / 100;
+        return { inc: r2(inc), incMain: r2(incMain), incOther: r2(incOther), out: r2(out), net: r2(inc - out), count, byCat, byFundOut, fundFlow };
+      }
+      function diffTag(cur, prev, invertGood, label) {
+        if (!prev) return `<span class="mu">${cur ? "Kỳ trước chưa có" : "—"}</span>`;
+        const pct = Math.round(((cur - prev) / prev) * 100);
+        const good = invertGood ? pct <= 0 : pct >= 0;
+        const arrow = pct > 0 ? "▲" : pct < 0 ? "▼" : "═";
+        return `<span class="${good ? "pos" : "neg"}">${arrow} ${pct > 0 ? "+" : ""}${pct}% ${label} (${fmt(prev)})</span>`;
+      }
+      function renderStat() {
+        const box = $("stat");
+        if (!box) return;
+        const tdy = today();
+        const isCustom = statMode === "custom" && statFrom && statTo;
+        let curP, prevP, inProgress, elapsed, prevCmpTo, prevDays, cmpLbl, cmpTitle;
+        if (isCustom) {
+          const span = daysBetween(statFrom, statTo);
+          const pTo = shift(statFrom, -1);
+          const pFrom = shift(pTo, -(span - 1));
+          curP = {
+            from: statFrom,
+            to: statTo,
+            label: statFrom === statTo ? `Ngày ${dmy(statFrom)}` : `${span} ngày`,
+            sub: statFrom === statTo ? "" : `${dmy(statFrom)} → ${dmy(statTo)}`,
+          };
+          prevP = {
+            from: pFrom,
+            to: pTo,
+            label: span === 1 ? `ngày ${dmy(pFrom)}` : `${span} ngày trước`,
+          };
+          inProgress = false;
+          elapsed = span;
+          prevCmpTo = pTo;
+          prevDays = span;
+          cmpLbl = span === 1 ? "so với ngày trước" : `so với ${span} ngày trước`;
+          cmpTitle = `So sánh với ${prevP.label}${span > 1 ? ` (${dmy(pFrom)} → ${dmy(pTo)})` : ""}`;
+        } else {
+          const stepUnit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
+          curP = periodOf(statMode, statYm);
+          prevP = periodOf(statMode, shiftYm(statYm, -stepUnit));
+          inProgress = tdy >= curP.from && tdy <= curP.to;
+          elapsed = inProgress ? daysBetween(curP.from, tdy) : daysBetween(curP.from, curP.to);
+          prevCmpTo = inProgress
+            ? (() => { const d = shift(prevP.from, elapsed - 1); return d > prevP.to ? prevP.to : d; })()
+            : prevP.to;
+          prevDays = daysBetween(prevP.from, prevCmpTo);
+          cmpLbl = inProgress ? `cùng ${prevDays} ngày kỳ trước` : "so với kỳ trước";
+          cmpTitle = inProgress ? `So sánh cùng ${prevDays} ngày (${dmy(prevP.from)} → ${dmy(prevCmpTo)})` : `So sánh với ${prevP.label}`;
+        }
+        const cur = rangeStats(curP.from, curP.to);
+        const prev = rangeStats(prevP.from, prevCmpTo);
+        const avgDay = cur.out / elapsed;
+        const cmpMax = Math.max(cur.inc, prev.inc, cur.out, prev.out, 1);
+        const cats = Object.entries(cur.byCat).sort((a, b) => b[1].a - a[1].a);
+        const funds = Object.entries(cur.byFundOut).sort((a, b) => b[1] - a[1]);
+        const flows = Object.entries(cur.fundFlow).sort((a, b) => Math.abs(b[1].inc - b[1].out) - Math.abs(a[1].inc - a[1].out));
+        const pctOf = (v, tot) => (tot > 0 ? Math.round((v / tot) * 1000) / 10 : 0);
+        const incSub = cur.incMain && cur.incOther
+          ? `Lương ${fmt(cur.incMain)} · Khác ${fmt(cur.incOther)}`
+          : cur.incMain ? "Toàn bộ là thu lương" : cur.incOther ? "Thu khác / bất thường" : "";
+        box.innerHTML =
+          `<div class="stat-nav">
+            <div class="stat-nav-main">
+              <button class="btn" type="button" data-sm="-1">‹</button>
+              <div class="sm-t">${curP.label}${curP.sub ? `<small>${curP.sub}</small>` : ""}</div>
+              <button class="btn" type="button" data-sm="1">›</button>
+              <button class="btn" type="button" data-sm="0">Nay</button>
+            </div>
+            <div class="seg-tabs" role="tablist">
+              <button type="button" data-mode="month" class="${statMode === "month" ? "on" : ""}">Tháng</button>
+              <button type="button" data-mode="quarter" class="${statMode === "quarter" ? "on" : ""}">Quý</button>
+              <button type="button" data-mode="year" class="${statMode === "year" ? "on" : ""}">Năm</button>
+            </div>
+            <div class="stat-range" aria-label="Chọn khoảng ngày báo cáo">
+              <input type="date" id="stf" value="${curP.from}" aria-label="Từ ngày" title="Từ ngày" />
+              <span class="stat-sep">–</span>
+              <input type="date" id="stt" value="${curP.to}" aria-label="Đến ngày" title="Đến ngày" />
+              <button type="button" class="btn stat-go${isCustom ? " p" : ""}" id="stgo" title="Xem báo cáo khoảng ngày đã chọn">Báo cáo</button>
+              <button type="button" class="btn stat-dl" id="stxl" title="Tải file Excel (.xlsx) theo khoảng ngày này" aria-label="Tải file Excel (.xlsx)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg></button>
+            </div>
+          </div>
+          ${statMsg ? `<div id="stmsg" class="stat-msg${statMsgCls ? " " + statMsgCls : ""}">${esc(statMsg)}</div>` : ""}
+          <div class="kpis">
+            <div class="kpi"><div class="mu">Tổng thu</div><div class="kv pos">${sg(cur.inc)}</div><div class="mu">${incSub ? incSub + "<br>" : ""}${diffTag(cur.inc, prev.inc, false, cmpLbl)}</div></div>
+            <div class="kpi"><div class="mu">Tổng chi</div><div class="kv neg">${fmt(cur.out)}</div><div class="mu">${diffTag(cur.out, prev.out, true, cmpLbl)}</div></div>
+            <div class="kpi"><div class="mu">Chênh lệch (Thu − Chi)</div><div class="kv ${cur.net < 0 ? "neg" : "pos"}">${sg(cur.net)}</div><div class="mu">${cur.count} giao dịch · Chi TB ${fmt(avgDay)}/ngày</div></div>
+          </div>
+          <div class="stat-grid">
+            <div>
+              <div class="card">
+                <div class="sec"><span>Tỷ trọng chi theo mục</span><span class="mu">${fmt(cur.out)}</span></div>
+                ${cats.length
+                  ? cats.map(([m, o]) => {
+                      const p = pctOf(o.a, cur.out);
+                      return `<div class="bar-row" data-cat="${esc(m)}" title="Bấm để tìm giao dịch mục này">
+                        <div class="bar-hd"><span><b>${esc(m)}</b> <span class="mu">· ${o.n} lần · ${p}%</span></span><span class="bv neg">${fmt(o.a)}</span></div>
+                        <div class="bar-tr"><div class="bar-fl ex" style="width:${Math.max(2, p)}%"></div></div>
+                      </div>`;
+                    }).join("")
+                  : `<div class="mu">Chưa có khoản chi nào trong ${curP.label.toLowerCase()}.</div>`}
+              </div>
+              <div class="card">
+                <div class="sec"><span>${cmpTitle}</span></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span>Thu kỳ này</span><span class="bv pos">${fmt(cur.inc)}</span></div><div class="bar-tr"><div class="bar-fl in" style="width:${cur.inc ? Math.max(2, (cur.inc / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span class="mu">Thu kỳ trước</span><span class="bv mu">${fmt(prev.inc)}</span></div><div class="bar-tr"><div class="bar-fl mu" style="width:${prev.inc ? Math.max(2, (prev.inc / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick" style="margin-top:14px"><div class="bar-hd"><span>Chi kỳ này</span><span class="bv neg">${fmt(cur.out)}</span></div><div class="bar-tr"><div class="bar-fl ex" style="width:${cur.out ? Math.max(2, (cur.out / cmpMax) * 100) : 0}%"></div></div></div>
+                <div class="bar-row noclick"><div class="bar-hd"><span class="mu">Chi kỳ trước</span><span class="bv mu">${fmt(prev.out)}</span></div><div class="bar-tr"><div class="bar-fl mu" style="width:${prev.out ? Math.max(2, (prev.out / cmpMax) * 100) : 0}%"></div></div></div>
+              </div>
+            </div>
+            <div>
+              <div class="card">
+                <div class="sec"><span>Chi tiêu theo quỹ</span><span class="mu">${fmt(cur.out)}</span></div>
+                ${funds.length
+                  ? funds.map(([a, v]) => {
+                      const p = pctOf(v, cur.out);
+                      return `<div class="bar-row" data-cat="${esc(a)}" title="Bấm để tìm giao dịch quỹ này">
+                        <div class="bar-hd"><span><b>${esc(a)}</b> <span class="mu">· ${p}%</span></span><span class="bv">${fmt(v)}</span></div>
+                        <div class="bar-tr"><div class="bar-fl ac" style="width:${Math.max(2, p)}%"></div></div>
+                      </div>`;
+                    }).join("")
+                  : `<div class="mu">Chưa có biến động chi ở quỹ nào trong kỳ này.</div>`}
+              </div>
+              <div class="card">
+                <div class="sec"><span>Biến động các quỹ (Thu / Chi / Ròng)</span></div>
+                ${flows.length
+                  ? `<table class="st-tbl"><thead><tr><th>Quỹ</th><th>Tăng</th><th>Giảm</th><th>Ròng</th></tr></thead><tbody>` +
+                    flows.map(([a, f]) => {
+                      const net = Math.round((f.inc - f.out) * 100) / 100;
+                      return `<tr><td>${esc(a)}</td><td class="pos">${f.inc ? "+" + fmt(f.inc) : "—"}</td><td class="neg">${f.out ? "−" + fmt(f.out) : "—"}</td><td class="${net < 0 ? "neg" : net > 0 ? "pos" : "mu"}">${sg(net)}</td></tr>`;
+                    }).join("") +
+                    `</tbody></table>`
+                  : `<div class="mu">Chưa có giao dịch ảnh hưởng đến quỹ trong kỳ này.</div>`}
+              </div>
+            </div>
+          </div>`;
+        if (typeof dmyBox === "function") {
+          dmyBox($("stf"));
+          dmyBox($("stt"));
+        }
+      }
+      function readStatRange() {
+        let f = ($("stf") && $("stf").value) || "";
+        let t = ($("stt") && $("stt").value) || "";
+        if (!f && !t) f = t = today();
+        else if (f && !t) t = f;
+        else if (!f && t) f = t;
+        if (f > t) [f, t] = [t, f];
+        return { from: f, to: t };
+      }
+      function applyStatRange() {
+        const { from, to } = readStatRange();
+        statFrom = from;
+        statTo = to;
+        statMode = "custom";
+        renderStat();
+      }
+      $("stat").onclick = (e) => {
+        if (e.target.closest("#stgo")) {
+          applyStatRange();
+          return;
+        }
+        if (e.target.closest("#stxl")) {
+          const { from, to } = readStatRange();
+          void exportXlsx(from, to);
+          return;
+        }
+        const md = e.target.closest("[data-mode]");
+        if (md) {
+          statMode = md.dataset.mode;
+          statFrom = statTo = "";
+          renderStat();
+          return;
+        }
+        const nav = e.target.closest("[data-sm]");
+        if (nav) {
+          const step = +nav.dataset.sm;
+          if (statMode === "custom" && statFrom && statTo) {
+            const span = daysBetween(statFrom, statTo);
+            if (step === 0) {
+              statTo = today();
+              statFrom = shift(statTo, -(span - 1));
+            } else {
+              statFrom = shift(statFrom, step * span);
+              statTo = shift(statTo, step * span);
+            }
+          } else {
+            const unit = statMode === "year" ? 12 : statMode === "quarter" ? 3 : 1;
+            statYm = step === 0 ? curAnchorYm() : shiftYm(statYm, step * unit);
+          }
+          renderStat();
+          return;
+        }
+        const cat = e.target.closest("[data-cat]");
+        if (cat) {
+          const p = statMode === "custom" && statFrom && statTo
+            ? { from: statFrom, to: statTo }
+            : periodOf(statMode, statYm);
+          $("s1").value = p.from;
+          $("s2").value = p.to;
+          $("sq").value = cat.dataset.cat;
+          $("sa1").value = $("sa2").value = "";
+          showP(true);
+          runSearch();
+          scrollTo({ top: 0, behavior: "smooth" });
+        }
+      };
+      $("stat").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.target.id === "stf" || e.target.id === "stt")) {
+          e.preventDefault();
+          applyStatRange();
+        }
+      });
+      function render() {
+        if (mergeLegacy()) save();
+        renderBal();
+        renderDay();
+        renderUndo();
+        renderSet();
+        refreshSel();
+        renderPre();
+        renderNotes();
+        renderEx();
+        if ($("stat") && !$("stat").classList.contains("hide")) renderStat();
+      }
+      document.querySelector(".tabs").onclick = (e) => {
+        const t = e.target.dataset.t;
+        if (!t) return;
+        document
+          .querySelectorAll(".tabs button")
+          .forEach((b) => b.classList.toggle("on", b === e.target));
+        ["in", "stat", "set"].forEach((i) => $(i).classList.toggle("hide", i !== t));
+        if (t === "stat") renderStat();
+      };
+      /* ---------- đồng bộ: mỗi người một sổ riêng ---------- */
+      function syncInfo() {
+        if (saveFail) {
+          return {
+            text: "⚠ KHÔNG lưu được vào bộ nhớ trình duyệt (đầy hoặc bị chặn). Hãy xuất sao lưu ngay.",
+            cls: "sy-err",
+          };
+        }
+        const pending = fbUser && FIREBASE_CONFIG && hasUnsyncedNow();
+        if (!isOnline) {
+          if (pending) {
+            return {
+              text: "⚠ Mất mạng - có thay đổi chưa đồng bộ. Vui lòng không đóng tab để đồng bộ khi có mạng.",
+              cls: "sy-warn",
+            };
+          }
+          return {
+            text: fbUser && FIREBASE_CONFIG
+              ? "⚠ Đang mất mạng - thay đổi mới sẽ chỉ lưu khi có mạng lại."
+              : "⚠ Đang mất mạng - dữ liệu đang lưu trên máy này.",
+            cls: "sy-warn",
+          };
+        }
+        if (sstat === "err") {
+          return {
+            text: "⚠ Chưa lưu được lên máy chủ, sẽ thử lại. Dữ liệu vẫn nằm trên máy này.",
+            cls: "sy-err",
+          };
+        }
+        if (sstat === "ro") {
+          return {
+            text: "Cloud từ chối ghi (thiếu quyền). Dữ liệu vẫn nằm trên máy này.",
+            cls: "sy-err",
+          };
+        }
+        if (pending && (sstat === "ok" || sstat === "conn" || sstat === "slow")) {
+          return { text: "☁ Đang đồng bộ thay đổi lên đám mây…", cls: "" };
+        }
+        return {
+          text:
+            {
+              conn: "☁ Đang kết nối để đồng bộ…",
+              ok: "☁ Đã đồng bộ giữa các thiết bị",
+              slow: "☁ Chưa kết nối được máy chủ, đang dùng dữ liệu trên máy này",
+              local: "Dữ liệu lưu trong trình duyệt của máy này",
+              out: "Chưa đăng nhập: dữ liệu chỉ lưu trên máy này",
+            }[sstat] || "",
+          cls: "",
+        };
+      }
+      function syncText() {
+        return syncInfo().text;
+      }
+      function paintSy() {
+        const info = syncInfo();
+        const el = $("sy");
+        if (el) {
+          el.className = "mu" + (info.cls ? " " + info.cls : "");
+          el.style.color = "";
+          el.style.fontWeight = "";
+          el.textContent = info.text;
+        }
+        const stEl = $("setSyncTxt");
+        if (stEl) stEl.textContent = info.text;
+      }
+      function setStat(k) {
+        sstat = k;
+        paintSy();
+        if ($("set") && !$("set").classList.contains("hide")) {
+          const stEl = $("setSyncTxt");
+          if (stEl) stEl.textContent = syncText();
+        }
+      }
+      function cfgBody() {
+        return {
+          v: 2,
+          acc: st.acc,
+          op: st.op,
+          off: st.off || {},
+          al: st.al,
+          rules: st.rules,
+          pre: st.pre || [],
+          hid: st.hid || {},
+          an: st.an || {},
+          rn: st.rn || {},
+        };
+      }
+      function noteYearDocs() {
+        const byYear = {};
+        for (const [d, text] of Object.entries(st.notes || {})) {
+          if (!text || !String(text).trim()) continue;
+          const y = /^\d{4}/.test(d) ? d.slice(0, 4) : "0000";
+          (byYear[y] = byYear[y] || {})[d] = text;
+        }
+        return byYear;
+      }
+      function desired() {
+        const m = new Map();
+        m.set("cfg", JSON.stringify(cfgBody()));
+        const byYear = noteYearDocs();
+        for (const [y, notes] of Object.entries(byYear)) {
+          m.set("n" + y, JSON.stringify({ y, notes }));
+        }
+        st.e.forEach((x) =>
+          m.set(
+            "e" + x.id,
+            JSON.stringify({
+              id: x.id,
+              d: x.d,
+              m: x.m,
+              l: x.l.map(([a, v]) => ({
+    a: a,
+    v: v
+})),
+              n: x.n || "",
+              s: x.s ? 1 : 0,
+              q: x.q || "",
+            }),
+          ),
+        );
+        return m;
+      }
+      function canon(s) {
+        const t = st;
+        st = s;
+        const m = desired();
+        st = t;
+        return JSON.stringify([...m].sort());
+      }
+      function schedule(delay = 400) {
+        if (!COL || !ready) return;
+        dirty = true;
+        setUnsynced(true);
+        paintSy();
+        clearTimeout(ft);
+        ft = setTimeout(flush, delay);
+      }
+            async function flush() {
+        if (flushing || !COL || !ready) return;
+        flushing = true;
+        paintSy();
+        try {
+          while (dirty) {
+            dirty = false;
+            const want = desired(),
+              ops = [];
+            for (const [k, v] of want) if (synced.get(k) !== v) ops.push([k, v]);
+            for (const k of synced.keys()) if (!want.has(k)) ops.push([k, null]);
+            
+            // Gửi dữ liệu hàng loạt sử dụng Batch
+            for (let i = 0; i < ops.length; i += 500) {
+              const batch = firebase.firestore().batch();
+              const chunk = ops.slice(i, i + 500);
+
+              for (const [k, v] of chunk) {
+                const docRef = COL.doc(k);
+
+                if (v === null) {
+                  batch.delete(docRef);
+                } else {
+                  batch.set(docRef, JSON.parse(v));
+                }
+              }
+
+              // Gửi dữ liệu lên Firebase
+              await batch.commit();
+
+            // Cập nhật trạng thái sau khi lưu thành công
+            for (const [k, v] of chunk) {
+              if (v === null) {
+                synced.delete(k);
+              } else {
+                synced.set(k, v);
+              }
+            }
+          }
+        }
+        hasPending = false;
+        setUnsynced(false);
+        flushing = false;
+        lsSave();
+        setStat("ok");
+      } catch (e) {
+          console.error("Lỗi đồng bộ:", e);
+          flushing = false;
+          if (e && (e.code === "invalid_argument" || e.code === "permission-denied")) {
+            COL = null;
+            dirty = false;
+            setStat("ro");
+          } else {
+            dirty = true;
+            setUnsynced(true);
+            setStat("err");
+            setTimeout(() => {
+              if (dirty && COL) flush();
+            }, 8000);
+          }
+        }
+      }
+      function remoteOf(snap) {
+        const o = { cfg: null, ents: [], notes: [] };
+        snap.docs.forEach((d) => {
+          const b = d.data();
+          if (!b) return;
+          if (d.id === "cfg") o.cfg = b;
+          else if (d.id[0] === "e") o.ents.push(b);
+          else if (d.id[0] === "n" && /^\d{4}$/.test(d.id.slice(1))) o.notes.push(b);
+        });
+        return o;
+      }
+      function fromRemote(o) {
+        const c = o.cfg;
+        // đọc tương thích ngược notes cũ còn nằm trong cfg, sau đó ghi đè bằng các doc nYYYY mới
+        const mergedNotes = { ...(c.notes || {}) };
+        o.notes.forEach((b) => {
+          if (b && b.notes) Object.assign(mergedNotes, b.notes);
+        });
+        return {
+          e: o.ents
+            .map((b) => ({
+              id: b.id,
+              d: b.d,
+              m: b.m,
+              l: (b.l || []).map(item =>
+    Array.isArray(item)
+        ? item
+        : [item.a, item.v]
+),
+              n: b.n || "",
+              s: b.s ? 1 : 0,
+              q: b.q || "",
+            }))
+            .sort((a, b) => a.id - b.id),
+          acc: c.acc,
+          op: c.op || {},
+          off: c.off || {},
+          al: c.al || {},
+          rules: c.rules || [],
+          notes: mergedNotes,
+          pre: c.pre || [],
+          hid: c.hid || {},
+          an: c.an || {},
+          rn: c.rn || {},
+          v: c.v || 2,
+          n: 1,
+        };
+      }
+      function onSnap(snap) {
+        if (!COL) return;
+        hasPending = !!snap.metadata.hasPendingWrites;
+        if (!ready) {
+          if (snap.metadata.fromCache) {
+            paintSy();
+            return;
+          }
+          const o = remoteOf(snap);
+          if (!o.cfg) {
+            ready = true;
+            synced = new Map();
+            dirty = true;
+            setUnsynced(true);
+            setStat("conn");
+            flush();
+            return;
+          }
+          try {
+            if (st.e.length) {
+              const cur = localStorage.getItem(KEY);
+              if (cur) localStorage.setItem(KEY + "_bak", cur);
+            }
+          } catch (x) {}
+          const hasLegacyNotes = !!(o.cfg.notes && Object.keys(o.cfg.notes).length);
+          st = fromRemote(o);
+          ready = true;
+          synced = desired();
+          if (hasLegacyNotes) {
+            // tự chuyển notes cũ từ cfg sang các document nYYYY riêng ở lần đồng bộ kế tiếp
+            synced.set("cfg", "__legacy__");
+            o.notes.forEach((b) => { if (b && b.y) synced.set("n" + b.y, "__legacy__"); });
+            schedule(600);
+          } else if (!hasPending && !dirty) {
+            setUnsynced(false);
+          }
+          lsSave();
+          setStat("ok");
+          render();
+          return;
+        }
+        if (snap.metadata.hasPendingWrites || flushing || dirty) {
+          paintSy();
+          return;
+        }
+        setUnsynced(false);
+        const o = remoteOf(snap);
+        if (!o.cfg) return paintSy();
+        const ns = fromRemote(o);
+        if (canon(ns) !== canon(st)) {
+          st = ns;
+          synced = desired();
+          lsSave();
+          render();
+        } else {
+          paintSy();
+        }
+      }
+      const FB_V = "10.12.2";
+      function loadScript(src) {
+        return new Promise((ok, no) => {
+          const c = document.createElement("script");
+          c.src = src;
+          c.onload = ok;
+          c.onerror = () => no(new Error("load " + src));
+          document.head.appendChild(c);
+        });
+      }
+      function detachSync() {
+        if (fbUnsub) fbUnsub();
+        fbUnsub = null;
+        COL = null;
+        ready = false;
+        synced = new Map();
+        dirty = false;
+        hasPending = false;
+        setUnsynced(false);
+      }
+      function attachSync(db, user) {
+        // sổ trên máy thuộc người khác thì không đẩy lên tài khoản này
+        const KU = KEY + "_uid";
+        let prev = null;
+        try {
+          prev = localStorage.getItem(KU);
+          if (prev && prev !== user.uid) {
+            st = blank();
+            localStorage.removeItem(KEY);
+            setUnsynced(false);
+          }
+          localStorage.setItem(KU, user.uid);
+        } catch (x) {}
+        if (prev && prev !== user.uid) render();
+        detachSync();
+        COL = db.collection("users/" + user.uid + "/book");
+        setStat("conn");
+        const tm = setTimeout(() => {
+          if (!ready) setStat("slow");
+        }, 10000);
+        fbUnsub = COL.onSnapshot(
+          { includeMetadataChanges: true },
+          (snap) => {
+            clearTimeout(tm);
+            onSnap(snap);
+          },
+          () => {
+            clearTimeout(tm);
+            COL = null;
+            setStat("ro");
+          },
+        );
+      }
+      async function initSync() {
+        if (!FIREBASE_CONFIG) return setStat("local");
+        try {
+          setStat("conn");
+          for (const f of ["app", "auth", "firestore"])
+            await loadScript(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${f}-compat.js`);
+          firebase.initializeApp(FIREBASE_CONFIG);
+          const db = firebase.firestore();
+          // không bật enablePersistence: mọi thay đổi offline chỉ nằm trong bộ nhớ tab (có mạng lại tự đẩy, đóng tab là hủy)
+          firebase.auth().onAuthStateChanged((u) => {
+            fbUser = u;
+            if (u) attachSync(db, u);
+            else {
+              detachSync();
+              setStat("out");
+            }
+            renderAuthActions();
+            renderSet();
+          });
+        } catch (e) {
+          setStat("local");
+        }
+      }
+      addEventListener("offline", () => {
+        isOnline = false;
+        paintSy();
+      });
+      addEventListener("online", () => {
+        isOnline = true;
+        paintSy();
+        if (COL && ready && !flushing && (dirty || getUnsynced())) schedule(300);
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          isOnline = navigator.onLine !== false;
+          paintSy();
+        }
+      });
+      let authMode = "login";
+      function openAuth(mode) {
+        authMode = mode;
+        $("authError").textContent = "";
+        $("authModal").classList.remove("hide");
+        renderAuthModal();
+        setTimeout(() => $("authUsername").focus(), 30);
+      }
+      function closeAuth() { $("authModal").classList.add("hide"); }
+      function renderAuthModal() {
+        const register = authMode === "register";
+        $("authTitle").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
+        $("authIntro").textContent = register ? "Tạo tài khoản để sao lưu và đồng bộ sổ giữa các thiết bị." : "Đăng nhập để tiếp tục sử dụng sổ trên thiết bị này.";
+        $("authConfirm").classList.toggle("hide", !register);
+        $("authSubmit").textContent = register ? "Tạo tài khoản" : "Đăng nhập";
+        $("authToggle").textContent = register ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký";
+        $("authPassword").autocomplete = register ? "new-password" : "current-password";
+      }
+      // Username được chuẩn hóa thành chữ thường và ánh xạ sang email nội bộ
+      // để dùng Firebase Authentication Email/Password mà không lộ email cho người dùng.
+      const USERNAME_EMAIL_DOMAIN = "bcdkt-6b7a8.firebaseapp.com";
+      function normalizeUsername(value) {
+        return String(value || "").trim().toLowerCase();
+      }
+      function usernameToInternalEmail(username) {
+        return normalizeUsername(username) + "@" + USERNAME_EMAIL_DOMAIN;
+      }
+      function authUsernameFromUser(user) {
+        return user && user.email ? user.email.split("@")[0] : "Đã đăng nhập";
+      }
+      function renderAuthActions() {
+        const el = $("authActions");
+        if (!el) return;
+        const name = fbUser ? authUsernameFromUser(fbUser) : "";
+        el.innerHTML = fbUser
+          ? `<div class="user-menu"><button class="auth-user" id="userMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(name)}">${esc(name)} ▾</button><div class="user-dd hide" id="userMenu" role="menu"><button type="button" id="openChangePw" role="menuitem">Đổi mật khẩu</button></div></div><button class="btn" id="headerSignOut" type="button">Đăng xuất</button>`
+          : `<button class="btn" id="openLogin" type="button">Đăng nhập</button><button class="btn p" id="openRegister" type="button">Đăng ký</button>`;
+      }
+      async function claimUsername(db, username, uid) {
+        const ref = db.collection("usernames").doc(username);
+        await db.runTransaction(async (tx) => {
+          const snap = await tx.get(ref);
+          if (snap.exists) {
+            const err = new Error("USERNAME_TAKEN");
+            err.code = "app/username-taken";
+            throw err;
+          }
+          tx.set(ref, {
+            username,
+            uid,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+      }
+      async function submitAuth() {
+        const username = normalizeUsername($("authUsername").value);
+        const password = $("authPassword").value;
+        const confirm = $("authConfirm").value;
+        const error = $("authError");
+        error.textContent = "";
+        if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+          error.textContent = "Username phải dài 3–20 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới.";
+          return;
+        }
+        if (!password) { error.textContent = "Vui lòng nhập mật khẩu."; return; }
+        if (authMode === "register" && password.length < 6) { error.textContent = "Mật khẩu cần có ít nhất 6 ký tự."; return; }
+        if (authMode === "register" && password !== confirm) { error.textContent = "Hai mật khẩu không khớp."; return; }
+        const btn = $("authSubmit");
+        btn.disabled = true;
+        const internalEmail = usernameToInternalEmail(username);
+        try {
+          const auth = firebase.auth();
+          const db = firebase.firestore();
+          if (authMode === "register") {
+            const credential = await auth.createUserWithEmailAndPassword(internalEmail, password);
+            try {
+              await claimUsername(db, username, credential.user.uid);
+            } catch (claimError) {
+              // Nếu username đã có người giữ hoặc Firestore từ chối, xóa tài khoản Auth vừa tạo
+              // để không để lại tài khoản mồ côi không thể đăng nhập bằng username.
+              try { await credential.user.delete(); } catch (cleanupError) {}
+              try { await auth.signOut(); } catch (signOutError) {}
+              throw claimError;
+            }
+          } else {
+            const usernameDoc = await db.collection("usernames").doc(username).get();
+            if (!usernameDoc.exists) {
+              const err = new Error("ACCOUNT_NOT_FOUND");
+              err.code = "app/account-not-found";
+              throw err;
+            }
+            await auth.signInWithEmailAndPassword(internalEmail, password);
+          }
+          closeAuth();
+        } catch (e) {
+          const messages = {
+            "app/username-taken": "Username này đã được sử dụng. Hãy chọn tên khác.",
+            "app/account-not-found": "Không tìm thấy tài khoản. Kiểm tra lại username.",
+            "auth/email-already-in-use": "Username này đã được sử dụng.",
+            "auth/invalid-email": "Không tạo được định danh nội bộ. Hãy kiểm tra cấu hình.",
+            "auth/weak-password": "Mật khẩu quá yếu. Hãy dùng ít nhất 6 ký tự.",
+            "auth/user-not-found": "Không tìm thấy tài khoản này.",
+            "auth/wrong-password": "Username hoặc mật khẩu không đúng.",
+            "auth/invalid-credential": "Username hoặc mật khẩu không đúng.",
+            "auth/too-many-requests": "Có quá nhiều lần thử. Hãy đợi rồi thử lại.",
+            "auth/network-request-failed": "Không có kết nối mạng. Hãy thử lại.",
+            "permission-denied": "Firestore chưa cho phép thao tác username. Hãy cập nhật Security Rules theo hướng dẫn đi kèm.",
+            "firestore/permission-denied": "Firestore chưa cho phép thao tác username. Hãy cập nhật Security Rules theo hướng dẫn đi kèm."
+          };
+          error.textContent = messages[e.code] || (e.code === "app/username-taken" ? "Username đã được sử dụng." : "Không thực hiện được: " + (e.code || e.message || "lỗi không xác định"));
+        } finally { btn.disabled = false; }
+      }
+      let pwTimer = 0;
+      function closeUserMenu() {
+        const m = $("userMenu"), b = $("userMenuBtn");
+        if (m) m.classList.add("hide");
+        if (b) b.setAttribute("aria-expanded", "false");
+      }
+      function openPw() {
+        closeUserMenu();
+        clearTimeout(pwTimer);
+        ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+        const msg = $("pwMsg");
+        msg.textContent = "";
+        msg.classList.remove("pos");
+        $("pwModal").classList.remove("hide");
+        setTimeout(() => $("pwOld").focus(), 30);
+      }
+      function closePw() {
+        clearTimeout(pwTimer);
+        ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+        $("pwModal").classList.add("hide");
+      }
+      async function submitPw() {
+        const msg = $("pwMsg");
+        msg.classList.remove("pos");
+        msg.textContent = "";
+        if (!fbUser || !fbUser.email) { msg.textContent = "Bạn chưa đăng nhập."; return; }
+        const oldPw = $("pwOld").value, newPw = $("pwNew").value, cf = $("pwConfirm").value;
+        if (!oldPw) { msg.textContent = "Vui lòng nhập mật khẩu hiện tại."; return; }
+        if (newPw.length < 6) { msg.textContent = "Mật khẩu mới cần có ít nhất 6 ký tự."; return; }
+        if (newPw === oldPw) { msg.textContent = "Mật khẩu mới phải khác mật khẩu hiện tại."; return; }
+        if (newPw !== cf) { msg.textContent = "Hai mật khẩu mới không khớp."; return; }
+        const btn = $("pwSubmit");
+        btn.disabled = true;
+        try {
+          const cred = firebase.auth.EmailAuthProvider.credential(fbUser.email, oldPw);
+          await fbUser.reauthenticateWithCredential(cred);
+          await fbUser.updatePassword(newPw);
+          ["pwOld", "pwNew", "pwConfirm"].forEach((id) => { $(id).value = ""; });
+          msg.classList.add("pos");
+          msg.textContent = "Đổi mật khẩu thành công ✓";
+          pwTimer = setTimeout(closePw, 1100);
+        } catch (e) {
+          const messages = {
+            "auth/wrong-password": "Mật khẩu hiện tại không đúng.",
+            "auth/invalid-credential": "Mật khẩu hiện tại không đúng.",
+            "auth/weak-password": "Mật khẩu mới quá yếu. Hãy dùng ít nhất 6 ký tự.",
+            "auth/requires-recent-login": "Phiên đăng nhập đã cũ. Hãy đăng xuất rồi đăng nhập lại.",
+            "auth/too-many-requests": "Có quá nhiều lần thử. Hãy đợi rồi thử lại.",
+            "auth/network-request-failed": "Không có kết nối mạng. Hãy thử lại.",
+          };
+          msg.textContent = messages[e.code] || "Không đổi được mật khẩu: " + (e.code || e.message || "lỗi không xác định");
+        } finally { btn.disabled = false; }
+      }
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (t.id === "userMenuBtn") {
+          const m = $("userMenu"), open = m && m.classList.contains("hide");
+          if (m) m.classList.toggle("hide", !open);
+          t.setAttribute("aria-expanded", String(!!open));
+          return;
+        }
+        if (t.id === "openChangePw") return openPw();
+        if (!t.closest || !t.closest(".user-menu")) closeUserMenu();
+        if (t.id === "openLogin") openAuth("login");
+        if (t.id === "openRegister") openAuth("register");
+        if (t.id === "closeAuth" || t.id === "authModal") closeAuth();
+        if (t.id === "closePw" || t.id === "pwModal") closePw();
+        if (t.id === "authToggle") { authMode = authMode === "login" ? "register" : "login"; $("authError").textContent = ""; renderAuthModal(); }
+        if (t.id === "authSubmit") submitAuth();
+        if (t.id === "pwSubmit") submitPw();
+        if (t.id === "headerSignOut") fbSignOut();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { closeUserMenu(); closePw(); }
+      });
+      $("authUsername").addEventListener("keydown", e => { if (e.key === "Enter") $("authPassword").focus(); });
+      $("authPassword").addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); });
+      $("authConfirm").addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); });
+      $("pwOld").addEventListener("keydown", e => { if (e.key === "Enter") $("pwNew").focus(); });
+      $("pwNew").addEventListener("keydown", e => { if (e.key === "Enter") $("pwConfirm").focus(); });
+      $("pwConfirm").addEventListener("keydown", e => { if (e.key === "Enter") submitPw(); });
+      const fbSignOut = () => firebase.auth().signOut();
+      /* gộp các dòng gốc từ sheet thành giao dịch cân (một lần) */
+      function regroup() {
+        if (st.v >= 2) return;
+        const out = [];
+        let cur = null;
+        for (const x of [...st.e].sort((a, b) => a.id - b.id)) {
+          if (x.s && cur && cur.s && cur.d === x.d && diff(cur.l) !== 0) {
+            cur.l = cur.l.concat(x.l);
+            if (x.n) cur.n = (cur.n ? cur.n + "; " : "") + x.n;
+            continue;
+          }
+          cur = x;
+          out.push(x);
+        }
+        st.e = out;
+        st.v = 2;
+      }
+      regroup();
+      lsSave();
+      resetMan();
+      renderAuthActions();
+      renderAuthModal();
+      render();
+      initSync();
+    
+      /* ô ngày luôn hiện ngày/tháng/năm, vẫn dùng lịch của trình duyệt */
+      function dmyBox(inp) {
+        if (inp.parentNode.classList.contains("dw")) return;
+        const box = document.createElement("span"),
+          lab = document.createElement("span"),
+          proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+        box.className = "dw";
+        lab.className = "dl";
+        inp.before(box);
+        box.append(inp, lab);
+        const show = () => (lab.textContent = proto.get.call(inp).split("-").reverse().join("/"));
+        // đổi ngày bằng code (‹ › Nay) cũng phải cập nhật chữ
+        Object.defineProperty(inp, "value", {
+          configurable: true,
+          get: () => proto.get.call(inp),
+          set: (v) => {
+            proto.set.call(inp, v);
+            show();
+          },
+        });
+        inp.addEventListener("input", show);
+        inp.addEventListener("change", show);
+        inp.addEventListener("click", () => {
+          try {
+            inp.showPicker();
+          } catch (x) {}
+        });
+        show();
+      }
+      const dmyAll = () => document.querySelectorAll('input[type="date"]').forEach(dmyBox);
+      dmyAll();
+      new MutationObserver(dmyAll).observe($("set"), { childList: true, subtree: true });
+    
+      /* tìm giao dịch: khoảng ngày + từ khóa (cách nhau dấu phẩy = hoặc) + khoảng tiền có dấu */
+      const num = (v) => {
+        const t = String(v).trim().replace(/−/g, "-");
+        if (!t) return null;
+        const n = parseFloat(t.replace(/\./g, "").replace(",", "."));
+        return isNaN(n) ? null : n;
+      };
+      const showP = (on) => $("sf").classList.toggle("hide", !on);
+      function runSearch() {
+        const terms = $("sq").value.split(",").map((x) => norm(x.trim())).filter(Boolean),
+          a = $("s1").value || "0000-00-00",
+          b = $("s2").value || "9999-99-99";
+        let lo = num($("sa1").value),
+          hi = num($("sa2").value);
+        if (lo !== null && hi !== null && lo > hi) [lo, hi] = [hi, lo];
+        const hit = st.e
+          .filter((x) => x.d >= a && x.d <= b)
+          .filter((x) => {
+            if (!terms.length) return true;
+            const hay = norm([x.m, x.n, ...x.l.map((l) => l[0])].join(" "));
+            return terms.some((w) => hay.includes(w));
+          })
+          .filter((x) => lo === null && hi === null || x.l.some(([, v]) => (lo === null || v >= lo) && (hi === null || v <= hi)))
+          .sort((p, q) => (p.d < q.d ? 1 : p.d > q.d ? -1 : q.id - p.id));
+        const row = (x) =>
+          `<button type="button" class="srow" data-go="${x.d}"><b>${x.d.split("-").reverse().join("/")}</b> · ${esc(x.m)}<span class="mu">${x.l.map(([n, v]) => `${esc(n)} ${v > 0 ? "+" : "−"}${fmt(Math.abs(v))}`).join(" · ")}${x.n ? " · “" + esc(x.n) + "”" : ""}</span></button>`;
+        $("sr").innerHTML =
+          `<div class="mu" style="margin-bottom:6px">${hit.length} giao dịch${hit.length > 100 ? " · hiện 100 mới nhất, thu hẹp thêm để xem hết" : ""}</div>` +
+          (hit.length ? hit.slice(0, 100).map(row).join("") : '<div class="mu">Không có giao dịch nào khớp.</div>');
+        const t = today();
+        $("sf0").classList.toggle("on", terms.length > 0 || lo !== null || hi !== null);
+      }
+      let srT = 0;
+      for (const id of ["sq", "s1", "s2", "sa1", "sa2"])
+        $(id).addEventListener("input", () => {
+          clearTimeout(srT);
+          srT = setTimeout(runSearch, 150);
+        });
+      $("sf0").onclick = () => {
+        const open = $("sf").classList.contains("hide");
+        if (open && !$("s1").value) {
+          // lần đầu: từ giao dịch cũ nhất đến nay (hoặc giao dịch xa nhất)
+          const ds = st.e.map((x) => x.d).sort(),
+            t = today();
+          $("s1").value = ds[0] || t;
+          $("s2").value = ds.length && ds[ds.length - 1] > t ? ds[ds.length - 1] : t;
+        }
+        showP(open);
+        if (open) runSearch();
+      };
+      $("sfx").onclick = () => showP(false);
+      $("sr").onclick = (e) => {
+        const b = e.target.closest("[data-go]");
+        if (!b) return;
+        $("dt").value = b.dataset.go;
+        showP(false);
+        render();
+        scrollTo({ top: 0, behavior: "smooth" });
+      };
+      document.addEventListener("pointerdown", (e) => {
+        if (!$("sb").contains(e.target)) showP(false);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") showP(false);
+      });
+      dmyBox($("s1"));
+      dmyBox($("s2"));
+
+      /* công tắc trượt sáng / tối */
+      const rootEl = document.documentElement, themeToggle = $("themeToggle");
+      try { const t = localStorage.getItem("chitieu_theme"); if (t === "dark" || t === "light") rootEl.dataset.theme = t; } catch (x) {}
+      const syncTheme = () => { themeToggle.checked = rootEl.dataset.theme === "dark" || (!rootEl.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches); };
+      themeToggle.onchange = () => {
+        rootEl.dataset.theme = themeToggle.checked ? "dark" : "light";
+        try { localStorage.setItem("chitieu_theme", rootEl.dataset.theme); } catch (x) {}
+      };
+      syncTheme();
+    </script>
+  </body>
+</html>
