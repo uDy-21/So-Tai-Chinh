@@ -44,15 +44,27 @@ interface FirebaseCompatAuth {
   currentUser: FirebaseCompatAuthUser | null;
 }
 
-interface FirebaseCompatDocRef {
-  get: () => Promise<{ exists: boolean }>;
+export interface FirebaseCompatDocSnap {
+  exists: boolean;
+  metadata: { fromCache: boolean; hasPendingWrites: boolean };
+  data: () => Record<string, unknown> | undefined;
+}
+
+export interface FirebaseCompatDocRef {
+  get: () => Promise<FirebaseCompatDocSnap>;
+  set: (data: Record<string, unknown>) => Promise<void>;
+  onSnapshot: (
+    options: { includeMetadataChanges: boolean },
+    onNext: (snap: FirebaseCompatDocSnap) => void,
+    onError: (err: unknown) => void,
+  ) => () => void;
 }
 
 interface FirebaseCompatFirestore {
   collection: (path: string) => { doc: (id: string) => FirebaseCompatDocRef };
   runTransaction: (
     fn: (tx: {
-      get: (ref: FirebaseCompatDocRef) => Promise<{ exists: boolean }>;
+      get: (ref: FirebaseCompatDocRef) => Promise<FirebaseCompatDocSnap>;
       set: (ref: FirebaseCompatDocRef, data: Record<string, unknown>) => void;
     }) => Promise<void>,
   ) => Promise<void>;

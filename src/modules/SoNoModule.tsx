@@ -5,9 +5,16 @@ export const SO_NO_URL = `${import.meta.env.BASE_URL}assets/aistudio/so-no_12ed6
 
 interface SoNoModuleProps extends ModuleContext {
   reloadKey: number;
+  onStorageWrite?: (key: string, value: string) => void;
 }
 
-export function SoNoModule({ theme, isActive, reloadKey, onDataChange }: SoNoModuleProps) {
+export function SoNoModule({
+  theme,
+  isActive,
+  reloadKey,
+  onDataChange,
+  onStorageWrite,
+}: SoNoModuleProps) {
   return (
     <ModuleFrame
       src={SO_NO_URL}
@@ -17,6 +24,7 @@ export function SoNoModule({ theme, isActive, reloadKey, onDataChange }: SoNoMod
       reloadKey={reloadKey}
       variant="so-no"
       onDataChange={onDataChange}
+      onStorageWrite={onStorageWrite}
     />
   );
 }

@@ -8,6 +8,7 @@ import {
   subscribeSharedAuth,
   type SharedUser,
 } from './lib/sharedAuth';
+import { getSyncStateLabel, soNoSync, type SyncState } from './lib/soNoSync';
 import {
   CHI_TIEU_STORAGE_KEY,
   exportCombinedBackup,
@@ -59,6 +60,7 @@ export default function App() {
     mode: 'login',
   });
   const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [soNoSyncStatus, setSoNoSyncStatus] = useState<SyncState>('out');
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
   const showToast = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
@@ -74,6 +76,10 @@ export default function App() {
 
   const reloadChiTieuModule = useCallback(() => {
     setReloadKeys((prev) => ({ ...prev, chiTieu: prev.chiTieu + 1 }));
+  }, []);
+
+  const reloadSoNoModule = useCallback(() => {
+    setReloadKeys((prev) => ({ ...prev, soNo: prev.soNo + 1 }));
   }, []);
 
   useEffect(() => {
@@ -96,6 +102,30 @@ export default function App() {
     return () => {
       active = false;
       unsubscribe?.();
+      soNoSync.detach();
+    };
+  }, []);
+
+  // Attach / detach Sổ nợ đặt hộ Firebase sync whenever shared account changes
+  useEffect(() => {
+    if (authLoading) return;
+    void soNoSync.attach(user, {
+      onStatusChange: (status) => setSoNoSyncStatus(status),
+      onRemoteApplied: () => {
+        reloadSoNoModule();
+        refreshSnapshot();
+      },
+    });
+  }, [user, authLoading, reloadSoNoModule, refreshSnapshot]);
+
+  useEffect(() => {
+    const onOnline = () => soNoSync.handleOnline();
+    const onOffline = () => soNoSync.handleOffline();
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
   }, []);
 
@@ -175,6 +205,9 @@ export default function App() {
       const result = restoreCombinedBackup(text);
       showToast(result.message, result.ok ? 'ok' : 'err');
       if (result.ok) {
+        if (result.restoredKeys.includes(SO_NO_STORAGE_KEY)) {
+          soNoSync.pushCurrentLocal();
+        }
         setReloadKeys((prev) => ({
           chiTieu: result.restoredKeys.includes(CHI_TIEU_STORAGE_KEY)
             ? prev.chiTieu + 1
@@ -187,6 +220,12 @@ export default function App() {
       showToast('Không đọc được file sao lưu.', 'err');
     }
   };
+
+  const handleSoNoStorageWrite = useCallback((key: string, value: string) => {
+    if (key === SO_NO_STORAGE_KEY) {
+      soNoSync.notifyLocalWrite(value);
+    }
+  }, []);
 
   const currentBranchMeta = getBranchById(activeBranch);
 
@@ -327,6 +366,7 @@ export default function App() {
               user={user}
               authLoading={authLoading}
               compact
+              soNoSyncStatus={soNoSyncStatus}
               onOpenAuth={handleOpenAuth}
               onOpenChangePassword={() => setPwModalOpen(true)}
               onSignOut={handleSignOut}
@@ -361,6 +401,19 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-5 shrink-0">
+            {activeBranch === 'so-no' && (
+              <span
+                className={`text-xs whitespace-nowrap shrink-0 ${
+                  soNoSyncStatus === 'ok'
+                    ? 'text-[var(--pos)]'
+                    : soNoSyncStatus === 'err' || soNoSyncStatus === 'ro' || soNoSyncStatus === 'offline'
+                      ? 'text-[var(--warn)]'
+                      : 'text-[var(--muted)]'
+                }`}
+              >
+                {getSyncStateLabel(soNoSyncStatus)}
+              </span>
+            )}
             {currentBranchMeta.unitLabel && (
               <span className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
                 Đơn vị: {currentBranchMeta.unitLabel}
@@ -369,6 +422,7 @@ export default function App() {
             <AccountControls
               user={user}
               authLoading={authLoading}
+              soNoSyncStatus={soNoSyncStatus}
               onOpenAuth={handleOpenAuth}
               onOpenChangePassword={() => setPwModalOpen(true)}
               onSignOut={handleSignOut}
@@ -397,6 +451,7 @@ export default function App() {
             onNavigate={setActiveBranch}
             onDataChange={refreshSnapshot}
             onOpenAuth={handleOpenAuth}
+            onStorageWrite={handleSoNoStorageWrite}
           />
         </main>
       </div>

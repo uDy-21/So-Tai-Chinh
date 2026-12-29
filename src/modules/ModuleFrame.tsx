@@ -10,6 +10,7 @@ interface ModuleFrameProps {
   reloadKey?: number;
   variant: 'chi-tieu' | 'so-no' | 'custom';
   onDataChange: () => void;
+  onStorageWrite?: (key: string, value: string) => void;
 }
 
 const SHARED_FONT_URL =
@@ -147,11 +148,14 @@ export function ModuleFrame({
   reloadKey = 0,
   variant,
   onDataChange,
+  onStorageWrite,
 }: ModuleFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [loaded, setLoaded] = useState(false);
   const notifyTimerRef = useRef<number | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
+  const onStorageWriteRef = useRef(onStorageWrite);
+  onStorageWriteRef.current = onStorageWrite;
 
   useEffect(() => {
     setLoaded(false);
@@ -206,6 +210,7 @@ export function ModuleFrame({
           win.localStorage.setItem = (key: string, value: string) => {
             boundSet(key, value);
             if (key === 'chitieu_v1' || key === 'so-no-v1') {
+              onStorageWriteRef.current?.(key, value);
               scheduleNotify();
             }
           };
