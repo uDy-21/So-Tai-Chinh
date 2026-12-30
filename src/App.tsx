@@ -17,6 +17,7 @@ import { soNoSync, type SyncState } from './lib/soNoSync';
 import {
   CHI_TIEU_STORAGE_KEY,
   exportCombinedBackup,
+  parseBackupPayload,
   SO_NO_STORAGE_KEY,
 } from './modules/dataReaders';
 import { BRANCH_MODULES, getBranchById } from './modules/registry';
@@ -266,46 +267,23 @@ export default function App() {
 
   const handleExportAll = () => {
     exportCombinedBackup();
-    showToast('Đã tải file sao lưu chung (.json).', 'ok');
+    showToast('Đã xuất file sao lưu chung (.json).', 'ok');
   };
 
   const handleImportAll = async (file: File) => {
     try {
       const text = await file.text();
-      let parsed: { format?: string; modules?: Record<string, unknown> } | null = null;
-      try {
-        parsed = JSON.parse(text) as { format?: string; modules?: Record<string, unknown> };
-      } catch {
-        showToast('File sao lưu không phải định dạng JSON hợp lệ.', 'err');
+      const parsed = parseBackupPayload(text);
+      if (!parsed.ok) {
+        showToast(parsed.error || 'File sao lưu không hợp lệ.', 'err');
         return;
       }
 
-      if (
-        !parsed ||
-        parsed.format !== 'so-tai-chinh-workspace-v1' ||
-        !parsed.modules ||
-        typeof parsed.modules !== 'object'
-      ) {
-        showToast('File không đúng định dạng sao lưu chung của Sổ Tài Chính.', 'err');
-        return;
-      }
-
-      const hasChiTieu =
-        CHI_TIEU_STORAGE_KEY in parsed.modules &&
-        Boolean(parsed.modules[CHI_TIEU_STORAGE_KEY]) &&
-        typeof parsed.modules[CHI_TIEU_STORAGE_KEY] === 'object';
-      const hasSoNo =
-        SO_NO_STORAGE_KEY in parsed.modules &&
-        Boolean(parsed.modules[SO_NO_STORAGE_KEY]) &&
-        typeof parsed.modules[SO_NO_STORAGE_KEY] === 'object';
-
-      if (!hasChiTieu && !hasSoNo) {
-        showToast('File sao lưu không chứa dữ liệu của Sổ chi tiêu hoặc Sổ nợ.', 'err');
-        return;
-      }
+      const hasChiTieu = parsed.chiTieu !== undefined;
+      const hasSoNo = parsed.soNo !== undefined;
 
       if (hasChiTieu) {
-        const check = validateChiTieuBackup(parsed.modules[CHI_TIEU_STORAGE_KEY]);
+        const check = validateChiTieuBackup(parsed.chiTieu);
         if (!check.ok) {
           showToast(check.error || 'Dữ liệu Sổ chi tiêu không hợp lệ.', 'err');
           return;
@@ -316,24 +294,33 @@ export default function App() {
         showToast('Đang khôi phục và đồng bộ lên đám mây…', 'ok');
       }
 
+      const saveSafetyBackup = (key: string) => {
+        try {
+          const prev = localStorage.getItem(key);
+          if (prev) localStorage.setItem(`${key}_bak`, prev);
+        } catch {
+          // Ignore quota errors on safety backup
+        }
+      };
+
       const restoredNames: string[] = [];
 
       if (hasChiTieu) {
-        const rawChiTieu = parsed.modules[CHI_TIEU_STORAGE_KEY];
         if (user) {
-          await pushChiTieuRestoreToFirebase(user, rawChiTieu);
+          await pushChiTieuRestoreToFirebase(user, parsed.chiTieu);
         }
-        localStorage.setItem(CHI_TIEU_STORAGE_KEY, JSON.stringify(rawChiTieu));
+        saveSafetyBackup(CHI_TIEU_STORAGE_KEY);
+        localStorage.setItem(CHI_TIEU_STORAGE_KEY, JSON.stringify(parsed.chiTieu));
         restoredNames.push('Sổ chi tiêu');
       }
 
       if (hasSoNo) {
-        const rawSoNo = parsed.modules[SO_NO_STORAGE_KEY];
-        await soNoSync.forcePushRestore(user, rawSoNo);
+        saveSafetyBackup(SO_NO_STORAGE_KEY);
+        await soNoSync.forcePushRestore(user, parsed.soNo);
         restoredNames.push('Sổ nợ');
       }
 
-      // Chỉ tải lại nhánh SAU KHI Firebase đã xác nhận lưu xong bản khôi phục
+      // Chỉ tải lại nhánh bị ảnh hưởng SAU KHI Firebase đã xác nhận lưu xong bản khôi phục
       setReloadKeys((prev) => ({
         chiTieu: hasChiTieu ? prev.chiTieu + 1 : prev.chiTieu,
         soNo: hasSoNo ? prev.soNo + 1 : prev.soNo,

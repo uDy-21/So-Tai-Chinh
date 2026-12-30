@@ -145,7 +145,7 @@ export function AccountControls({
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-soft)] cursor-pointer"
           >
             <Download className="h-4 w-4 text-[var(--muted)]" />
-            <span>Sao lưu chung (.json)</span>
+            <span>Xuất sao lưu (.json)</span>
           </button>
 
           <button
@@ -155,7 +155,7 @@ export function AccountControls({
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-soft)] cursor-pointer"
           >
             <Upload className="h-4 w-4 text-[var(--muted)]" />
-            <span>Khôi phục sao lưu</span>
+            <span>Nhập sao lưu (.json)</span>
           </button>
 
           <div className="my-1 border-t border-[var(--line)]" />

@@ -86,6 +86,15 @@ function injectHarmonizationStyles(doc: Document, variant: ModuleFrameProps['var
       #sy {
         display: none !important;
       }
+      /* Hide per-module backup/restore buttons; use unified backup in top account menu */
+      .row:has(#bx),
+      #bx,
+      #bi {
+        display: none !important;
+      }
+      #rs {
+        margin-top: 0 !important;
+      }
       .hd h1 {
         font-size: 22px !important;
         letter-spacing: -0.015em;
@@ -134,8 +143,13 @@ function injectHarmonizationStyles(doc: Document, variant: ModuleFrameProps['var
           padding: 14px 12px 48px !important;
         }
       }
-      /* Hide redundant inner theme button; controlled by workspace shell */
-      #theme-toggle {
+      /* Hide redundant inner theme button and per-module backup/restore controls */
+      #theme-toggle,
+      .actions:has(#backup-button),
+      #backup-button,
+      #restore-button,
+      #restore-file-input,
+      #restore-confirm {
         display: none !important;
       }
     `;
@@ -200,6 +214,15 @@ export function ModuleFrame({
       if (doc) {
         injectHarmonizationStyles(doc, variant);
         syncThemeToIframe(iframe, theme);
+
+        // Rename Sổ nợ "Mã QR và sao lưu" section title since backup is now unified in the global menu
+        if (variant === 'so-no') {
+          const backupBtn = doc.getElementById('backup-button');
+          const summary = backupBtn?.closest('details')?.querySelector('summary');
+          if (summary && summary.textContent?.includes('sao lưu')) {
+            summary.textContent = 'Thông tin nhận tiền (VietQR)';
+          }
+        }
 
         // Listen for user interactions & localStorage writes inside the module
         // so the shell's overview metrics stay fresh automatically.

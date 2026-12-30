@@ -347,11 +347,31 @@ export interface CombinedBackupPayload {
 }
 
 export function exportCombinedBackup(): CombinedBackupPayload {
-  const modules: Record<string, unknown> = {};
-  const chiTieuRaw = safeParseJson<unknown>(localStorage.getItem(CHI_TIEU_STORAGE_KEY));
-  const soNoRaw = safeParseJson<unknown>(localStorage.getItem(SO_NO_STORAGE_KEY));
-  if (chiTieuRaw) modules[CHI_TIEU_STORAGE_KEY] = chiTieuRaw;
-  if (soNoRaw) modules[SO_NO_STORAGE_KEY] = soNoRaw;
+  const modules: Record<string, unknown> = {
+    [CHI_TIEU_STORAGE_KEY]: safeParseJson<unknown>(localStorage.getItem(CHI_TIEU_STORAGE_KEY)) || {
+      v: 2,
+      e: [],
+      acc: {
+        A: ['Tiền mặt', 'Ngân hàng', 'Nợ phải thu'],
+        L: ['Nợ phải trả'],
+        E: ['Lương', 'Quỹ ăn', 'Quỹ sinh hoạt', 'Quỹ tiết kiệm', 'Quỹ du lịch', 'Quỹ khẩn cấp'],
+      },
+      op: {},
+      off: {},
+      al: {},
+      rules: [],
+      pre: [],
+      notes: {},
+    },
+    [SO_NO_STORAGE_KEY]: safeParseJson<unknown>(localStorage.getItem(SO_NO_STORAGE_KEY)) || {
+      people: [],
+      tx: [],
+      drafts: [],
+      bank: '',
+      acc: '',
+      owner: '',
+    },
+  };
 
   const payload: CombinedBackupPayload = {
     format: 'so-tai-chinh-workspace-v1',
@@ -367,6 +387,66 @@ export function exportCombinedBackup(): CombinedBackupPayload {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return payload;
+}
+
+export interface ParsedBackupResult {
+  ok: boolean;
+  error?: string;
+  chiTieu?: unknown;
+  soNo?: unknown;
+}
+
+/**
+ * Tự nhận diện file sao lưu:
+ * 1. File sao lưu chung (format: 'so-tai-chinh-workspace-v1')
+ * 2. File Sổ chi tiêu lẻ cũ (có mảng `e` và đối tượng `acc`)
+ * 3. File Sổ nợ lẻ cũ (có mảng `people` và `tx`)
+ */
+export function parseBackupPayload(text: string): ParsedBackupResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'File sao lưu không phải định dạng JSON hợp lệ.' };
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return { ok: false, error: 'Nội dung file sao lưu không hợp lệ.' };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+
+  if (obj.format === 'so-tai-chinh-workspace-v1' && obj.modules && typeof obj.modules === 'object') {
+    const mods = obj.modules as Record<string, unknown>;
+    const chiTieu =
+      CHI_TIEU_STORAGE_KEY in mods && mods[CHI_TIEU_STORAGE_KEY] && typeof mods[CHI_TIEU_STORAGE_KEY] === 'object'
+        ? mods[CHI_TIEU_STORAGE_KEY]
+        : undefined;
+    const soNo =
+      SO_NO_STORAGE_KEY in mods && mods[SO_NO_STORAGE_KEY] && typeof mods[SO_NO_STORAGE_KEY] === 'object'
+        ? mods[SO_NO_STORAGE_KEY]
+        : undefined;
+
+    if (!chiTieu && !soNo) {
+      return { ok: false, error: 'File sao lưu không chứa dữ liệu của Sổ chi tiêu hoặc Sổ nợ.' };
+    }
+    return { ok: true, chiTieu, soNo };
+  }
+
+  // Hỗ trợ file sao lưu lẻ cũ của Sổ chi tiêu
+  if (Array.isArray(obj.e) && obj.acc && typeof obj.acc === 'object') {
+    return { ok: true, chiTieu: obj };
+  }
+
+  // Hỗ trợ file sao lưu lẻ cũ của Sổ nợ
+  if (Array.isArray(obj.people) && Array.isArray(obj.tx)) {
+    return { ok: true, soNo: obj };
+  }
+
+  return {
+    ok: false,
+    error: 'File không đúng định dạng sao lưu của Sổ Tài Chính, Sổ chi tiêu hoặc Sổ nợ.',
+  };
 }
 
 export function restoreCombinedBackup(text: string): { ok: boolean; message: string; restoredKeys: string[] } {
