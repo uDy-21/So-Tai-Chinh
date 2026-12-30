@@ -4,6 +4,10 @@ import { AccountControls } from './components/AccountControls';
 import { ChangePasswordModal, SharedAuthModal, type AuthModalMode } from './components/AuthModals';
 import { ThemeSwitch } from './components/ThemeSwitch';
 import {
+  pushChiTieuRestoreToFirebase,
+  validateChiTieuBackup,
+} from './lib/chiTieuRestore';
+import {
   mapAuthError,
   signOutShared,
   subscribeSharedAuth,
@@ -13,17 +17,13 @@ import { soNoSync, type SyncState } from './lib/soNoSync';
 import {
   CHI_TIEU_STORAGE_KEY,
   exportCombinedBackup,
-  formatCompactK,
-  formatVnd,
-  readWorkspaceSnapshot,
-  restoreCombinedBackup,
   SO_NO_STORAGE_KEY,
 } from './modules/dataReaders';
 import { BRANCH_MODULES, getBranchById } from './modules/registry';
 import { SoChiTieuModule } from './modules/SoChiTieuModule';
 import { SoNoModule } from './modules/SoNoModule';
 import { applyWorkspaceTheme, getInitialTheme } from './modules/theme';
-import type { BranchId, ThemeMode, WorkspaceSnapshot } from './modules/types';
+import type { BranchId, ThemeMode } from './modules/types';
 
 const ACTIVE_BRANCH_KEY = 'so_tai_chinh_active_branch';
 
@@ -107,7 +107,6 @@ export default function App() {
   const [activeBranch, setActiveBranch] = useState<BranchId>(() => getInitialBranch());
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => readWorkspaceSnapshot());
   const [reloadKeys, setReloadKeys] = useState<{ chiTieu: number; soNo: number }>({
     chiTieu: 0,
     soNo: 0,
@@ -137,7 +136,7 @@ export default function App() {
   }, []);
 
   const refreshSnapshot = useCallback(() => {
-    setSnapshot(readWorkspaceSnapshot());
+    // Kept as module context hook for future branches
   }, []);
 
   const reloadChiTieuModule = useCallback(() => {
@@ -273,22 +272,87 @@ export default function App() {
   const handleImportAll = async (file: File) => {
     try {
       const text = await file.text();
-      const result = restoreCombinedBackup(text);
-      showToast(result.message, result.ok ? 'ok' : 'err');
-      if (result.ok) {
-        if (result.restoredKeys.includes(SO_NO_STORAGE_KEY)) {
-          soNoSync.pushCurrentLocal();
-        }
-        setReloadKeys((prev) => ({
-          chiTieu: result.restoredKeys.includes(CHI_TIEU_STORAGE_KEY)
-            ? prev.chiTieu + 1
-            : prev.chiTieu,
-          soNo: result.restoredKeys.includes(SO_NO_STORAGE_KEY) ? prev.soNo + 1 : prev.soNo,
-        }));
-        refreshSnapshot();
+      let parsed: { format?: string; modules?: Record<string, unknown> } | null = null;
+      try {
+        parsed = JSON.parse(text) as { format?: string; modules?: Record<string, unknown> };
+      } catch {
+        showToast('File sao lưu không phải định dạng JSON hợp lệ.', 'err');
+        return;
       }
-    } catch {
-      showToast('Không đọc được file sao lưu.', 'err');
+
+      if (
+        !parsed ||
+        parsed.format !== 'so-tai-chinh-workspace-v1' ||
+        !parsed.modules ||
+        typeof parsed.modules !== 'object'
+      ) {
+        showToast('File không đúng định dạng sao lưu chung của Sổ Tài Chính.', 'err');
+        return;
+      }
+
+      const hasChiTieu =
+        CHI_TIEU_STORAGE_KEY in parsed.modules &&
+        Boolean(parsed.modules[CHI_TIEU_STORAGE_KEY]) &&
+        typeof parsed.modules[CHI_TIEU_STORAGE_KEY] === 'object';
+      const hasSoNo =
+        SO_NO_STORAGE_KEY in parsed.modules &&
+        Boolean(parsed.modules[SO_NO_STORAGE_KEY]) &&
+        typeof parsed.modules[SO_NO_STORAGE_KEY] === 'object';
+
+      if (!hasChiTieu && !hasSoNo) {
+        showToast('File sao lưu không chứa dữ liệu của Sổ chi tiêu hoặc Sổ nợ.', 'err');
+        return;
+      }
+
+      if (hasChiTieu) {
+        const check = validateChiTieuBackup(parsed.modules[CHI_TIEU_STORAGE_KEY]);
+        if (!check.ok) {
+          showToast(check.error || 'Dữ liệu Sổ chi tiêu không hợp lệ.', 'err');
+          return;
+        }
+      }
+
+      if (user) {
+        showToast('Đang khôi phục và đồng bộ lên đám mây…', 'ok');
+      }
+
+      const restoredNames: string[] = [];
+
+      if (hasChiTieu) {
+        const rawChiTieu = parsed.modules[CHI_TIEU_STORAGE_KEY];
+        if (user) {
+          await pushChiTieuRestoreToFirebase(user, rawChiTieu);
+        }
+        localStorage.setItem(CHI_TIEU_STORAGE_KEY, JSON.stringify(rawChiTieu));
+        restoredNames.push('Sổ chi tiêu');
+      }
+
+      if (hasSoNo) {
+        const rawSoNo = parsed.modules[SO_NO_STORAGE_KEY];
+        await soNoSync.forcePushRestore(user, rawSoNo);
+        restoredNames.push('Sổ nợ');
+      }
+
+      // Chỉ tải lại nhánh SAU KHI Firebase đã xác nhận lưu xong bản khôi phục
+      setReloadKeys((prev) => ({
+        chiTieu: hasChiTieu ? prev.chiTieu + 1 : prev.chiTieu,
+        soNo: hasSoNo ? prev.soNo + 1 : prev.soNo,
+      }));
+      refreshSnapshot();
+      showToast(
+        user
+          ? `Đã khôi phục và đồng bộ: ${restoredNames.join(', ')} ✓`
+          : `Đã khôi phục trên máy: ${restoredNames.join(', ')} ✓`,
+        'ok',
+      );
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      showToast(
+        code
+          ? `Khôi phục thất bại: ${mapAuthError(err)}`
+          : 'Không khôi phục được lên đám mây. Kiểm tra mạng rồi thử lại.',
+        'err',
+      );
     }
   };
 
@@ -311,22 +375,6 @@ export default function App() {
       : unifiedSync.tone === 'warn'
         ? 'text-[var(--warn)] font-medium'
         : 'text-[var(--muted)]';
-
-  const getBranchSubLabel = (id: BranchId): string => {
-    if (id === 'chi-tieu') {
-      return snapshot.chiTieu.hasData
-        ? formatCompactK(snapshot.chiTieu.netWorthK)
-        : '0k';
-    }
-    if (id === 'so-no') {
-      return snapshot.soNo.totalOwedVnd > 0
-        ? formatVnd(snapshot.soNo.totalOwedVnd)
-        : snapshot.soNo.draftsCount > 0
-          ? `${snapshot.soNo.draftsCount} nháp`
-          : '0đ';
-    }
-    return '';
-  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--canvas)] text-[var(--ink)] md:flex-row">
@@ -358,16 +406,15 @@ export default function App() {
           </button>
         </div>
 
-        <nav aria-label="Danh sách nhánh" className="flex-1 space-y-1 p-3 overflow-y-auto">
+        <nav aria-label="Danh sách tính năng" className="flex-1 space-y-1 p-3 overflow-y-auto">
           {sidebarOpen && (
             <div className="px-2.5 pb-1.5 text-[11px] font-medium text-[var(--muted)]">
-              Các nhánh tính năng
+              Tính năng
             </div>
           )}
           {BRANCH_MODULES.map((branch) => {
             const Icon = branch.icon;
             const isActive = activeBranch === branch.id;
-            const subLabel = getBranchSubLabel(branch.id);
             return (
               <button
                 key={branch.id}
@@ -382,20 +429,7 @@ export default function App() {
                 } ${!sidebarOpen ? 'justify-center px-0' : ''}`}
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />
-                {sidebarOpen && (
-                  <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
-                    <span className="truncate">{branch.shortName}</span>
-                    {subLabel && (
-                      <span
-                        className={`font-num text-[11px] whitespace-nowrap shrink-0 ${
-                          isActive ? 'opacity-85' : 'text-[var(--muted)]'
-                        }`}
-                      >
-                        {subLabel}
-                      </span>
-                    )}
-                  </span>
-                )}
+                {sidebarOpen && <span className="truncate">{branch.shortName}</span>}
               </button>
             );
           })}

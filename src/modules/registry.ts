@@ -28,8 +28,8 @@ export const BRANCH_MODULES: BranchModule[] = [
   },
   {
     id: 'so-no',
-    name: 'Sổ nợ đặt hộ',
-    shortName: 'Sổ nợ đặt hộ',
+    name: 'Sổ nợ',
+    shortName: 'Sổ nợ',
     description: 'Ghi nháp, chia đều hoá đơn, theo dõi quá hạn, báo cáo nợ và tạo mã VietQR.',
     icon: HandCoins,
     storageKey: SO_NO_STORAGE_KEY,

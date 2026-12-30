@@ -112,6 +112,7 @@ class SoNoSyncController {
   private ready = false;
   private flushing = false;
   private dirty = false;
+  private restoring = false;
   private pendingJson: string | null = null;
   private lastSyncedCanonical = '';
   private flushTimer: number | null = null;
@@ -214,6 +215,11 @@ class SoNoSyncController {
     const localPayload = readLocalPayload();
     const localCanonical = canonicalOf(localPayload);
 
+    // Đang ép đẩy bản khôi phục JSON lên Firebase -> không cho snapshot cũ ghi đè lại
+    if (this.restoring) {
+      return;
+    }
+
     if (!this.ready) {
       if (snap.metadata.fromCache) {
         this.setStatus(navigator.onLine === false ? 'offline' : 'conn');
@@ -314,6 +320,61 @@ class SoNoSyncController {
     const raw = localStorage.getItem(SO_NO_STORAGE_KEY);
     if (raw) {
       this.notifyLocalWrite(raw);
+    }
+  }
+
+  /**
+   * Ép ghi bản sao lưu Sổ nợ vừa khôi phục lên Firebase ngay lập tức (kể cả khi snapshot chưa kịp ready)
+   * và chờ hoàn tất trước khi reload iframe.
+   */
+  public async forcePushRestore(user: SharedUser | null, rawPayload: unknown): Promise<void> {
+    const normalized = normalizePayload(rawPayload);
+    const canonical = canonicalOf(normalized);
+
+    if (this.flushTimer !== null) {
+      window.clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+
+    this.restoring = true;
+    this.dirty = true;
+    this.pendingJson = canonical;
+    this.lastSyncedCanonical = canonical;
+    writeLocalPayload(normalized);
+
+    if (!user) {
+      this.restoring = false;
+      this.dirty = false;
+      return;
+    }
+
+    this.setStatus('syncing');
+    try {
+      const fb = await ensureFirebase();
+      const db = fb.firestore();
+      const ref = this.docRef || db.collection(`users/${user.uid}/book`).doc(DEBT_DOC_ID);
+      const docBody: RemoteSoNoDoc = {
+        v: 1,
+        updatedAt: Date.now(),
+        ...normalized,
+      };
+      await ref.set(docBody as unknown as Record<string, unknown>);
+      this.dirty = false;
+      this.ready = true;
+      this.setStatus('ok');
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code || '';
+      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+        this.dirty = false;
+        this.setStatus('ro');
+      } else {
+        this.dirty = true;
+        const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+        this.setStatus(offline ? 'offline' : 'err');
+      }
+      throw err;
+    } finally {
+      this.restoring = false;
     }
   }
 

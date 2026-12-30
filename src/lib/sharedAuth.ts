@@ -66,8 +66,22 @@ export interface FirebaseCompatDocRef {
   ) => () => void;
 }
 
+export interface FirebaseCompatQuerySnap {
+  docs: Array<{ id: string; data: () => Record<string, unknown> | undefined }>;
+}
+
+export interface FirebaseCompatWriteBatch {
+  set: (ref: FirebaseCompatDocRef, data: Record<string, unknown>) => void;
+  delete: (ref: FirebaseCompatDocRef) => void;
+  commit: () => Promise<void>;
+}
+
 interface FirebaseCompatFirestore {
-  collection: (path: string) => { doc: (id: string) => FirebaseCompatDocRef };
+  collection: (path: string) => {
+    doc: (id: string) => FirebaseCompatDocRef;
+    get: () => Promise<FirebaseCompatQuerySnap>;
+  };
+  batch: () => FirebaseCompatWriteBatch;
   runTransaction: (
     fn: (tx: {
       get: (ref: FirebaseCompatDocRef) => Promise<FirebaseCompatDocSnap>;
