@@ -1,3 +1,4 @@
+import { SO_NO_QR_STORAGE_KEY } from '../lib/soNoQrSync';
 import type { ChiTieuSnapshot, SoNoSnapshot, WorkspaceSnapshot } from './types';
 
 export const CHI_TIEU_STORAGE_KEY = 'chitieu_v1';
@@ -373,6 +374,15 @@ export function exportCombinedBackup(): CombinedBackupPayload {
     },
   };
 
+  try {
+    const qrImg = localStorage.getItem(SO_NO_QR_STORAGE_KEY);
+    if (qrImg) {
+      modules[SO_NO_QR_STORAGE_KEY] = qrImg;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
   const payload: CombinedBackupPayload = {
     format: 'so-tai-chinh-workspace-v1',
     exportedAt: new Date().toISOString(),
@@ -394,6 +404,7 @@ export interface ParsedBackupResult {
   error?: string;
   chiTieu?: unknown;
   soNo?: unknown;
+  soNoQr?: string;
 }
 
 /**
@@ -426,11 +437,15 @@ export function parseBackupPayload(text: string): ParsedBackupResult {
       SO_NO_STORAGE_KEY in mods && mods[SO_NO_STORAGE_KEY] && typeof mods[SO_NO_STORAGE_KEY] === 'object'
         ? mods[SO_NO_STORAGE_KEY]
         : undefined;
+    const soNoQr =
+      SO_NO_QR_STORAGE_KEY in mods && typeof mods[SO_NO_QR_STORAGE_KEY] === 'string'
+        ? mods[SO_NO_QR_STORAGE_KEY]
+        : undefined;
 
-    if (!chiTieu && !soNo) {
+    if (!chiTieu && !soNo && soNoQr === undefined) {
       return { ok: false, error: 'File sao lưu không chứa dữ liệu của Sổ chi tiêu hoặc Sổ nợ.' };
     }
-    return { ok: true, chiTieu, soNo };
+    return { ok: true, chiTieu, soNo, soNoQr };
   }
 
   // Hỗ trợ file sao lưu lẻ cũ của Sổ chi tiêu

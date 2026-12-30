@@ -13,6 +13,13 @@ import {
   subscribeSharedAuth,
   type SharedUser,
 } from './lib/sharedAuth';
+import {
+  compressQrImage,
+  copyQrImageToClipboard,
+  readLocalQrImage,
+  SO_NO_QR_STORAGE_KEY,
+  soNoQrSync,
+} from './lib/soNoQrSync';
 import { soNoSync, type SyncState } from './lib/soNoSync';
 import {
   CHI_TIEU_STORAGE_KEY,
@@ -123,6 +130,7 @@ export default function App() {
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false);
   const [soNoSyncStatus, setSoNoSyncStatus] = useState<SyncState>('out');
+  const [soNoQr, setSoNoQr] = useState<string>(() => readLocalQrImage());
   const [chiTieuSy, setChiTieuSy] = useState<{ text: string; cls: string }>({
     text: '',
     cls: '',
@@ -169,6 +177,7 @@ export default function App() {
       active = false;
       unsubscribe?.();
       soNoSync.detach();
+      soNoQrSync.detach();
     };
   }, []);
 
@@ -180,6 +189,9 @@ export default function App() {
         reloadSoNoModule();
         refreshSnapshot();
       },
+    });
+    void soNoQrSync.attach(user, (nextQr) => {
+      setSoNoQr(nextQr);
     });
   }, [user, authLoading, reloadSoNoModule, refreshSnapshot]);
 
@@ -320,6 +332,12 @@ export default function App() {
         restoredNames.push('Sổ nợ');
       }
 
+      if (parsed.soNoQr !== undefined) {
+        saveSafetyBackup(SO_NO_QR_STORAGE_KEY);
+        await soNoQrSync.forcePushRestore(user, parsed.soNoQr);
+        if (!hasSoNo) restoredNames.push('Ảnh QR');
+      }
+
       // Chỉ tải lại nhánh bị ảnh hưởng SAU KHI Firebase đã xác nhận lưu xong bản khôi phục
       setReloadKeys((prev) => ({
         chiTieu: hasChiTieu ? prev.chiTieu + 1 : prev.chiTieu,
@@ -352,6 +370,23 @@ export default function App() {
   const handleChiTieuSyChange = useCallback((text: string, cls: string) => {
     setChiTieuSy((prev) => (prev.text === text && prev.cls === cls ? prev : { text, cls }));
   }, []);
+
+  const handleQrUpload = useCallback(
+    async (file: File) => {
+      const { dataUrl, sizeKb } = await compressQrImage(file);
+      await soNoQrSync.saveQr(user, dataUrl);
+      return { sizeKb };
+    },
+    [user],
+  );
+
+  const handleQrDelete = useCallback(async () => {
+    await soNoQrSync.removeQr(user);
+  }, [user]);
+
+  const handleQrCopy = useCallback(async () => {
+    return copyQrImageToClipboard(soNoQr);
+  }, [soNoQr]);
 
   const currentBranchMeta = getBranchById(activeBranch);
   const unifiedSync = getUnifiedSyncInfo(user, isOnline, chiTieuSy, soNoSyncStatus);
@@ -517,10 +552,14 @@ export default function App() {
             user={user}
             isActive={activeBranch === 'so-no'}
             reloadKey={reloadKeys.soNo}
+            qrImage={soNoQr}
             onNavigate={setActiveBranch}
             onDataChange={refreshSnapshot}
             onOpenAuth={handleOpenAuth}
             onStorageWrite={handleSoNoStorageWrite}
+            onQrUpload={handleQrUpload}
+            onQrDelete={handleQrDelete}
+            onQrCopy={handleQrCopy}
           />
         </main>
       </div>
