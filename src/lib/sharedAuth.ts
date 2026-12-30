@@ -3,7 +3,7 @@
  * Sử dụng cùng project & cơ chế lưu phiên IndexedDB với Sổ chi tiêu để đồng bộ mượt mà.
  */
 
-export const FIREBASE_CONFIG = {
+const FALLBACK_FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCT8ZwIWKe50cgh_dKhx5KKHUVu6HmrNvk',
   authDomain: 'bcdkt-6b7a8.firebaseapp.com',
   projectId: 'bcdkt-6b7a8',
@@ -13,7 +13,13 @@ export const FIREBASE_CONFIG = {
   measurementId: 'G-ZY15T3YGH1',
 };
 
-const USERNAME_EMAIL_DOMAIN = 'bcdkt-6b7a8.firebaseapp.com';
+export function getFirebaseConfig() {
+  return (typeof window !== 'undefined' && window.FIREBASE_CONFIG) || FALLBACK_FIREBASE_CONFIG;
+}
+
+export const FIREBASE_CONFIG = getFirebaseConfig();
+
+const USERNAME_EMAIL_DOMAIN = FIREBASE_CONFIG.authDomain || 'bcdkt-6b7a8.firebaseapp.com';
 const FB_SDK_VERSION = '10.12.2';
 
 export interface SharedUser {
@@ -84,6 +90,7 @@ interface FirebaseCompatNamespace {
 declare global {
   interface Window {
     firebase?: FirebaseCompatNamespace;
+    FIREBASE_CONFIG?: typeof FALLBACK_FIREBASE_CONFIG;
   }
 }
 
@@ -125,7 +132,7 @@ export async function ensureFirebase(): Promise<FirebaseCompatNamespace> {
     const fb = window.firebase;
     if (!fb) throw new Error('Không tải được Firebase SDK.');
     if (!fb.apps || fb.apps.length === 0) {
-      fb.initializeApp(FIREBASE_CONFIG);
+      fb.initializeApp(getFirebaseConfig());
     }
     return fb;
   })();
