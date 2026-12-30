@@ -11,6 +11,7 @@ interface ModuleFrameProps {
   variant: 'chi-tieu' | 'so-no' | 'custom';
   onDataChange: () => void;
   onStorageWrite?: (key: string, value: string) => void;
+  onSyTextChange?: (text: string, cls: string) => void;
 }
 
 const SHARED_FONT_URL =
@@ -75,13 +76,14 @@ function injectHarmonizationStyles(doc: Document, variant: ModuleFrameProps['var
       .hero, .amt, .kv, td:last-child, .st-tbl td:not(:first-child) {
         font-variant-numeric: tabular-nums;
       }
-      /* Hide redundant inner theme switch and auth controls; controlled by shared shell */
+      /* Hide redundant inner theme switch, auth controls, and sync banner; owned by shared shell */
       .theme-switch,
       #authActions,
       .hd-right,
       #authModal,
       #pwModal,
-      #gout {
+      #gout,
+      #sy {
         display: none !important;
       }
       .hd h1 {
@@ -149,6 +151,7 @@ export function ModuleFrame({
   variant,
   onDataChange,
   onStorageWrite,
+  onSyTextChange,
 }: ModuleFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -156,6 +159,8 @@ export function ModuleFrame({
   const cleanupRef = useRef<(() => void) | null>(null);
   const onStorageWriteRef = useRef(onStorageWrite);
   onStorageWriteRef.current = onStorageWrite;
+  const onSyTextChangeRef = useRef(onSyTextChange);
+  onSyTextChangeRef.current = onSyTextChange;
 
   useEffect(() => {
     setLoaded(false);
@@ -204,6 +209,26 @@ export function ModuleFrame({
         doc.addEventListener('change', onInteraction, true);
         doc.addEventListener('input', onInteraction, true);
 
+        // Observe #sy sync banner in Sổ chi tiêu so the global header mirrors its exact real status
+        let syObserver: MutationObserver | null = null;
+        if (variant === 'chi-tieu') {
+          const syEl = doc.getElementById('sy');
+          if (syEl) {
+            const emitSy = () => {
+              onSyTextChangeRef.current?.(syEl.textContent || '', syEl.className || '');
+            };
+            emitSy();
+            syObserver = new MutationObserver(emitSy);
+            syObserver.observe(syEl, {
+              childList: true,
+              subtree: true,
+              characterData: true,
+              attributes: true,
+              attributeFilter: ['class'],
+            });
+          }
+        }
+
         const origSetItem = win?.localStorage?.setItem;
         if (win?.localStorage && origSetItem) {
           const boundSet = origSetItem.bind(win.localStorage);
@@ -216,6 +241,7 @@ export function ModuleFrame({
           };
           cleanupRef.current = () => {
             try {
+              syObserver?.disconnect();
               doc.removeEventListener('click', onInteraction, true);
               doc.removeEventListener('change', onInteraction, true);
               doc.removeEventListener('input', onInteraction, true);
@@ -227,6 +253,7 @@ export function ModuleFrame({
         } else {
           cleanupRef.current = () => {
             try {
+              syObserver?.disconnect();
               doc.removeEventListener('click', onInteraction, true);
               doc.removeEventListener('change', onInteraction, true);
               doc.removeEventListener('input', onInteraction, true);

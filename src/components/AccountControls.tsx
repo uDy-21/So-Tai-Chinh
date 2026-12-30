@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Cloud, CloudOff, Download, KeyRound, LogOut, Upload, UserRound } from 'lucide-react';
+import { ChevronDown, Download, KeyRound, LogOut, Upload, UserRound } from 'lucide-react';
 import type { SharedUser } from '../lib/sharedAuth';
-import { getSyncStateLabel, type SyncState } from '../lib/soNoSync';
 import type { AuthModalMode } from './AuthModals';
 
 interface AccountControlsProps {
   user: SharedUser | null;
   authLoading: boolean;
   compact?: boolean;
-  soNoSyncStatus?: SyncState;
   onOpenAuth: (mode: AuthModalMode) => void;
   onOpenChangePassword: () => void;
   onSignOut: () => void;
@@ -20,7 +18,6 @@ export function AccountControls({
   user,
   authLoading,
   compact = false,
-  soNoSyncStatus = 'out',
   onOpenAuth,
   onOpenChangePassword,
   onSignOut,
@@ -122,16 +119,7 @@ export function AccountControls({
         >
           <div className="border-b border-[var(--line)] px-2.5 py-2">
             <div className="truncate text-sm font-semibold text-[var(--ink)]">{user.username}</div>
-            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--muted)]">
-              {soNoSyncStatus === 'ok' ? (
-                <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--pos)]" />
-              ) : soNoSyncStatus === 'err' || soNoSyncStatus === 'ro' || soNoSyncStatus === 'offline' ? (
-                <CloudOff className="h-3.5 w-3.5 shrink-0 text-[var(--warn)]" />
-              ) : (
-                <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
-              )}
-              <span className="truncate">Sổ nợ: {getSyncStateLabel(soNoSyncStatus)}</span>
-            </div>
+            <div className="text-[11px] text-[var(--muted)]">Tài khoản dùng chung</div>
           </div>
 
           <button

@@ -5,9 +5,16 @@ export const CHI_TIEU_URL = `${import.meta.env.BASE_URL}assets/aistudio/so-chi-t
 
 interface SoChiTieuModuleProps extends ModuleContext {
   reloadKey: number;
+  onSyTextChange?: (text: string, cls: string) => void;
 }
 
-export function SoChiTieuModule({ theme, isActive, reloadKey, onDataChange }: SoChiTieuModuleProps) {
+export function SoChiTieuModule({
+  theme,
+  isActive,
+  reloadKey,
+  onDataChange,
+  onSyTextChange,
+}: SoChiTieuModuleProps) {
   return (
     <ModuleFrame
       src={CHI_TIEU_URL}
@@ -17,6 +24,7 @@ export function SoChiTieuModule({ theme, isActive, reloadKey, onDataChange }: So
       reloadKey={reloadKey}
       variant="chi-tieu"
       onDataChange={onDataChange}
+      onSyTextChange={onSyTextChange}
     />
   );
 }

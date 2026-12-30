@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Moon, PanelLeftClose, PanelLeftOpen, Sun, Wallet } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import { AccountControls } from './components/AccountControls';
 import { ChangePasswordModal, SharedAuthModal, type AuthModalMode } from './components/AuthModals';
+import { ThemeSwitch } from './components/ThemeSwitch';
 import {
   mapAuthError,
   signOutShared,
   subscribeSharedAuth,
   type SharedUser,
 } from './lib/sharedAuth';
-import { getSyncStateLabel, soNoSync, type SyncState } from './lib/soNoSync';
+import { soNoSync, type SyncState } from './lib/soNoSync';
 import {
   CHI_TIEU_STORAGE_KEY,
   exportCombinedBackup,
@@ -42,6 +43,66 @@ function getInitialBranch(): BranchId {
   return BRANCH_MODULES[0].id;
 }
 
+function getUnifiedSyncInfo(
+  user: SharedUser | null,
+  isOnline: boolean,
+  chiTieuSy: { text: string; cls: string },
+  soNoSyncStatus: SyncState,
+): { text: string; tone: 'ok' | 'warn' | 'err' | 'muted' } {
+  if (!isOnline || soNoSyncStatus === 'offline') {
+    return {
+      text: '⚠ Đang mất mạng - dữ liệu tạm lưu trên máy này',
+      tone: 'warn',
+    };
+  }
+  if (!user) {
+    return {
+      text: 'Chưa đăng nhập: dữ liệu chỉ lưu trên máy này',
+      tone: 'muted',
+    };
+  }
+  if (chiTieuSy.cls.includes('sy-err')) {
+    return {
+      text: chiTieuSy.text || '⚠ Chưa đồng bộ được, sẽ thử lại',
+      tone: 'err',
+    };
+  }
+  if (soNoSyncStatus === 'ro') {
+    return {
+      text: '⚠ Cloud từ chối ghi (thiếu quyền)',
+      tone: 'err',
+    };
+  }
+  if (soNoSyncStatus === 'err') {
+    return {
+      text: '⚠ Chưa lưu được lên máy chủ, sẽ thử lại',
+      tone: 'err',
+    };
+  }
+  if (chiTieuSy.cls.includes('sy-warn')) {
+    return {
+      text: chiTieuSy.text,
+      tone: 'warn',
+    };
+  }
+  if (soNoSyncStatus === 'syncing' || chiTieuSy.text.includes('Đang đồng bộ')) {
+    return {
+      text: '☁ Đang đồng bộ thay đổi lên đám mây…',
+      tone: 'muted',
+    };
+  }
+  if (soNoSyncStatus === 'conn' || chiTieuSy.text.includes('Đang kết nối')) {
+    return {
+      text: '☁ Đang kết nối để đồng bộ…',
+      tone: 'muted',
+    };
+  }
+  return {
+    text: '☁ Đã đồng bộ giữa các thiết bị',
+    tone: 'muted',
+  };
+}
+
 export default function App() {
   const [activeBranch, setActiveBranch] = useState<BranchId>(() => getInitialBranch());
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
@@ -52,7 +113,7 @@ export default function App() {
     soNo: 0,
   });
 
-  // Shared global authentication state
+  // Shared global authentication & unified sync state
   const [user, setUser] = useState<SharedUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authModal, setAuthModal] = useState<{ open: boolean; mode: AuthModalMode }>({
@@ -60,7 +121,12 @@ export default function App() {
     mode: 'login',
   });
   const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false);
   const [soNoSyncStatus, setSoNoSyncStatus] = useState<SyncState>('out');
+  const [chiTieuSy, setChiTieuSy] = useState<{ text: string; cls: string }>({
+    text: '',
+    cls: '',
+  });
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
   const showToast = useCallback((text: string, tone: 'ok' | 'err' = 'ok') => {
@@ -106,7 +172,6 @@ export default function App() {
     };
   }, []);
 
-  // Attach / detach Sổ nợ đặt hộ Firebase sync whenever shared account changes
   useEffect(() => {
     if (authLoading) return;
     void soNoSync.attach(user, {
@@ -119,8 +184,14 @@ export default function App() {
   }, [user, authLoading, reloadSoNoModule, refreshSnapshot]);
 
   useEffect(() => {
-    const onOnline = () => soNoSync.handleOnline();
-    const onOffline = () => soNoSync.handleOffline();
+    const onOnline = () => {
+      setIsOnline(true);
+      soNoSync.handleOnline();
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      soNoSync.handleOffline();
+    };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     return () => {
@@ -227,7 +298,19 @@ export default function App() {
     }
   }, []);
 
+  const handleChiTieuSyChange = useCallback((text: string, cls: string) => {
+    setChiTieuSy((prev) => (prev.text === text && prev.cls === cls ? prev : { text, cls }));
+  }, []);
+
   const currentBranchMeta = getBranchById(activeBranch);
+  const unifiedSync = getUnifiedSyncInfo(user, isOnline, chiTieuSy, soNoSyncStatus);
+
+  const syncToneClass =
+    unifiedSync.tone === 'err'
+      ? 'text-[var(--neg)] font-medium'
+      : unifiedSync.tone === 'warn'
+        ? 'text-[var(--warn)] font-medium'
+        : 'text-[var(--muted)]';
 
   const getBranchSubLabel = (id: BranchId): string => {
     if (id === 'chi-tieu') {
@@ -317,112 +400,76 @@ export default function App() {
             );
           })}
         </nav>
-
-        <div className="border-t border-[var(--line)] p-3">
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-            className={`flex w-full items-center gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] px-3 py-2 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--accent)] cursor-pointer whitespace-nowrap ${
-              !sidebarOpen ? 'justify-center px-0' : ''
-            }`}
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-            ) : (
-              <Moon className="h-4 w-4 shrink-0 text-[var(--muted)]" />
-            )}
-            {sidebarOpen && <span>{theme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối'}</span>}
-          </button>
-        </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 md:hidden">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
-            {BRANCH_MODULES.map((branch) => {
-              const isActive = activeBranch === branch.id;
-              return (
-                <button
-                  key={branch.id}
-                  type="button"
-                  onClick={() => setActiveBranch(branch.id)}
-                  className={`inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                      : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {branch.shortName}
-                </button>
-              );
-            })}
+        <header className="shrink-0 border-b border-[var(--line)] bg-[var(--surface)] md:hidden">
+          <div className="flex h-13 items-center justify-between gap-2 px-3">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
+              {BRANCH_MODULES.map((branch) => {
+                const isActive = activeBranch === branch.id;
+                return (
+                  <button
+                    key={branch.id}
+                    type="button"
+                    onClick={() => setActiveBranch(branch.id)}
+                    className={`inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                        : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {branch.shortName}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <ThemeSwitch theme={theme} onToggle={handleToggleTheme} />
+              <AccountControls
+                user={user}
+                authLoading={authLoading}
+                compact
+                onOpenAuth={handleOpenAuth}
+                onOpenChangePassword={() => setPwModalOpen(true)}
+                onSignOut={handleSignOut}
+                onExportAll={handleExportAll}
+                onImportAll={handleImportAll}
+              />
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <AccountControls
-              user={user}
-              authLoading={authLoading}
-              compact
-              soNoSyncStatus={soNoSyncStatus}
-              onOpenAuth={handleOpenAuth}
-              onOpenChangePassword={() => setPwModalOpen(true)}
-              onSignOut={handleSignOut}
-              onExportAll={handleExportAll}
-              onImportAll={handleImportAll}
-            />
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface-soft)] text-[var(--ink)] cursor-pointer"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-[var(--accent)]" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
+          <div
+            className={`truncate border-t border-[var(--line)] px-3 py-1 text-[11px] ${syncToneClass}`}
+          >
+            {unifiedSync.text}
           </div>
         </header>
 
-        {/* Desktop Top Bar — breadcrumb left, unit info + shared login right */}
-        <header className="hidden h-14 shrink-0 items-center justify-between gap-8 border-b border-[var(--line)] bg-[var(--surface)] px-6 md:flex">
+        {/* Desktop Top Bar — breadcrumb + unified sync status left, theme slider + auth right */}
+        <header className="hidden h-14 shrink-0 items-center justify-between gap-6 border-b border-[var(--line)] bg-[var(--surface)] px-6 md:flex">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <span className="text-[var(--muted)] whitespace-nowrap">Sổ Tài Chính</span>
+            <span className="text-[var(--muted)] whitespace-nowrap shrink-0">Sổ Tài Chính</span>
             <span className="text-[var(--muted)]" aria-hidden="true">
               /
             </span>
-            <span className="truncate font-semibold text-[var(--ink)]">
+            <span className="font-semibold text-[var(--ink)] whitespace-nowrap shrink-0">
               {currentBranchMeta.name}
             </span>
+            <span className="text-[var(--muted)] px-1" aria-hidden="true">
+              ·
+            </span>
+            <span className={`truncate text-xs ${syncToneClass}`}>{unifiedSync.text}</span>
           </div>
 
-          <div className="flex items-center gap-5 shrink-0">
-            {activeBranch === 'so-no' && (
-              <span
-                className={`text-xs whitespace-nowrap shrink-0 ${
-                  soNoSyncStatus === 'ok'
-                    ? 'text-[var(--pos)]'
-                    : soNoSyncStatus === 'err' || soNoSyncStatus === 'ro' || soNoSyncStatus === 'offline'
-                      ? 'text-[var(--warn)]'
-                      : 'text-[var(--muted)]'
-                }`}
-              >
-                {getSyncStateLabel(soNoSyncStatus)}
-              </span>
-            )}
-            {currentBranchMeta.unitLabel && (
-              <span className="text-xs text-[var(--muted)] whitespace-nowrap shrink-0">
-                Đơn vị: {currentBranchMeta.unitLabel}
-              </span>
-            )}
+          <div className="flex items-center gap-3 shrink-0">
+            <ThemeSwitch theme={theme} onToggle={handleToggleTheme} />
             <AccountControls
               user={user}
               authLoading={authLoading}
-              soNoSyncStatus={soNoSyncStatus}
               onOpenAuth={handleOpenAuth}
               onOpenChangePassword={() => setPwModalOpen(true)}
               onSignOut={handleSignOut}
@@ -442,6 +489,7 @@ export default function App() {
             onNavigate={setActiveBranch}
             onDataChange={refreshSnapshot}
             onOpenAuth={handleOpenAuth}
+            onSyTextChange={handleChiTieuSyChange}
           />
           <SoNoModule
             theme={theme}
