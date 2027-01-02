@@ -107,7 +107,7 @@ export function SharedAuthModal({
     ? 'Dùng email thật để khôi phục mật khẩu khi cần. Một tài khoản dùng chung cho toàn bộ Sổ Tài Chính.'
     : isForgot
       ? 'Nhập email khôi phục đã đăng ký để nhận liên kết đặt lại mật khẩu.'
-      : 'Đăng nhập bằng email thật (hoặc tên đăng nhập cũ nếu chưa gắn email).';
+      : 'Đăng nhập bằng tên đăng nhập hoặc email đã liên kết.';
 
   const submitLabel = submitting
     ? 'Đang xử lý…'
@@ -155,7 +155,7 @@ export function SharedAuthModal({
               spellCheck={false}
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Email hoặc tên đăng nhập cũ"
+              placeholder="Email hoặc tên đăng nhập"
               className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
             />
           )}

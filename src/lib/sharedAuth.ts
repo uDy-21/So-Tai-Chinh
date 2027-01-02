@@ -79,7 +79,7 @@ export interface FirebaseCompatDocSnap {
 
 export interface FirebaseCompatDocRef {
   get: () => Promise<FirebaseCompatDocSnap>;
-  set: (data: Record<string, unknown>) => Promise<void>;
+  set: (data: Record<string, unknown>, options?: { merge?: boolean }) => Promise<void>;
   onSnapshot: (
     options: { includeMetadataChanges: boolean },
     onNext: (snap: FirebaseCompatDocSnap) => void,
@@ -207,15 +207,74 @@ export function extractUsername(user: {
   return user.email.split('@')[0] || 'Tài khoản';
 }
 
+const REMEMBERED_ACCOUNTS_KEY = 'stc_remembered_accounts';
+
+function readRememberedAccounts(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(REMEMBERED_ACCOUNTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && EMAIL_REGEX.test(v) && !isLegacyAuthEmail(v)) {
+        out[normalizeUsername(k)] = normalizeEmail(v);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function rememberUsernameEmail(username: string, email: string | null | undefined): void {
+  if (typeof window === 'undefined' || !email) return;
+  const cleanUser = normalizeUsername(username);
+  const cleanEmail = normalizeEmail(email);
+  if (!USERNAME_REGEX.test(cleanUser) || !EMAIL_REGEX.test(cleanEmail)) return;
+  if (isLegacyAuthEmail(cleanEmail)) return;
+  try {
+    const map = readRememberedAccounts();
+    if (map[cleanUser] === cleanEmail) return;
+    map[cleanUser] = cleanEmail;
+    window.localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+function getRememberedEmail(username: string): string | null {
+  const map = readRememberedAccounts();
+  return map[normalizeUsername(username)] || null;
+}
+
+function forgetRememberedUsername(username: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const map = readRememberedAccounts();
+    const key = normalizeUsername(username);
+    if (!(key in map)) return;
+    delete map[key];
+    window.localStorage.setItem(REMEMBERED_ACCOUNTS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function toSharedUser(user: FirebaseCompatAuthUser | null): SharedUser | null {
   if (!user) return null;
-  return {
+  const shared: SharedUser = {
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
     username: extractUsername(user),
     isLegacyEmail: isLegacyAuthEmail(user.email),
   };
+  if (!shared.isLegacyEmail && user.displayName?.trim()) {
+    rememberUsernameEmail(user.displayName, user.email);
+  }
+  return shared;
 }
 
 function getActionContinueUrl(): string {
@@ -235,9 +294,9 @@ export function mapAuthError(error: unknown): string {
     'auth/weak-password': 'Mật khẩu quá yếu. Hãy dùng ít nhất 6 ký tự.',
     'auth/user-not-found': 'Không tìm thấy tài khoản này.',
     'auth/wrong-password':
-      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email, hãy đăng nhập bằng email.',
+      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email (hoặc trên thiết bị mới), hãy đăng nhập bằng email.',
     'auth/invalid-credential':
-      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email, hãy đăng nhập bằng email.',
+      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email (hoặc trên thiết bị mới), hãy đăng nhập bằng email.',
     'auth/user-disabled': 'Tài khoản này đã bị vô hiệu hóa.',
     'auth/user-token-expired':
       'Phiên đăng nhập đã hết hạn hoặc tài khoản đã bị xóa trên Firebase. Vui lòng đăng nhập lại.',
@@ -264,13 +323,57 @@ export function resolveAuthErrorMessage(error: unknown): string {
   return custom.message || mapAuthError(error);
 }
 
+let lastSyncedUsernameEmail = '';
+
+async function syncUsernameEmailMapping(
+  fb: FirebaseCompatNamespace,
+  user: FirebaseCompatAuthUser | null,
+): Promise<void> {
+  if (!user?.email || isLegacyAuthEmail(user.email)) return;
+  const rawName = user.displayName?.trim();
+  if (!rawName) return;
+  const username = normalizeUsername(rawName);
+  const email = normalizeEmail(user.email);
+  if (!USERNAME_REGEX.test(username) || !EMAIL_REGEX.test(email)) return;
+
+  const syncKey = `${user.uid}:${username}:${email}`;
+  if (lastSyncedUsernameEmail === syncKey) return;
+
+  try {
+    const ref = fb.firestore().collection('usernames').doc(username);
+    const snap = await ref.get();
+    if (snap.exists) {
+      const data = snap.data() || {};
+      if (data.uid !== user.uid) return;
+      if (normalizeEmail(String(data.email || '')) === email) {
+        lastSyncedUsernameEmail = syncKey;
+        return;
+      }
+      await ref.set({ username, uid: user.uid, email }, { merge: true });
+      lastSyncedUsernameEmail = syncKey;
+      return;
+    }
+    await ref.set({
+      username,
+      uid: user.uid,
+      email,
+      createdAt: fb.firestore.FieldValue.serverTimestamp(),
+    });
+    lastSyncedUsernameEmail = syncKey;
+  } catch {
+    // Ignore if Firestore rules disallow updating usernames/{username}
+  }
+}
+
 async function claimUsername(
   fb: FirebaseCompatNamespace,
   username: string,
   uid: string,
+  email: string,
 ): Promise<void> {
   const db = fb.firestore();
   const ref = db.collection('usernames').doc(username);
+  const normalizedEmail = normalizeEmail(email);
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (snap.exists) {
@@ -281,9 +384,11 @@ async function claimUsername(
     tx.set(ref, {
       username,
       uid,
+      email: normalizedEmail,
       createdAt: fb.firestore.FieldValue.serverTimestamp(),
     });
   });
+  lastSyncedUsernameEmail = `${uid}:${username}:${normalizedEmail}`;
 }
 
 export async function signInWithIdentifier(
@@ -310,12 +415,35 @@ export async function signInWithIdentifier(
     return toSharedUser(cred.user)!;
   }
 
-  // Hỗ trợ đăng nhập tương thích cho tài khoản cũ chưa gắn email (gọi thẳng Auth, không phụ thuộc doc usernames)
+  // Đăng nhập bằng tên đăng nhập: tra email trong Firestore `usernames/{username}` trước để dùng được trên mọi thiết bị
   const username = normalizeUsername(identifier);
   if (!USERNAME_REGEX.test(username)) {
     throw {
-      message: 'Nhập email hợp lệ hoặc tên đăng nhập cũ (3–20 ký tự, chữ không dấu, số, dấu _).',
+      message: 'Nhập email hợp lệ hoặc tên đăng nhập (3–20 ký tự, chữ không dấu, số, dấu _).',
     };
+  }
+
+  let mappedEmail: string | null = null;
+  try {
+    const docSnap = await fb.firestore().collection('usernames').doc(username).get();
+    const rawEmail = docSnap.exists ? docSnap.data()?.email : null;
+    if (typeof rawEmail === 'string' && EMAIL_REGEX.test(rawEmail) && !isLegacyAuthEmail(rawEmail)) {
+      mappedEmail = normalizeEmail(rawEmail);
+    }
+  } catch {
+    // Fallback to local cache or legacy domain if Firestore lookup fails
+  }
+
+  const candidateEmail = mappedEmail || getRememberedEmail(username);
+  if (candidateEmail) {
+    try {
+      const cred = await fb.auth().signInWithEmailAndPassword(candidateEmail, password);
+      return toSharedUser(cred.user)!;
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code || '';
+      if (code !== 'auth/user-not-found') throw err;
+      if (!mappedEmail) forgetRememberedUsername(username);
+    }
   }
 
   const cred = await fb
@@ -369,7 +497,7 @@ export async function registerWithEmailAndUsername(
   const auth = fb.auth();
   const credential = await auth.createUserWithEmailAndPassword(email, password);
   try {
-    await claimUsername(fb, username, credential.user.uid);
+    await claimUsername(fb, username, credential.user.uid, email);
     await credential.user.updateProfile({ displayName: username });
   } catch (claimErr) {
     try {
@@ -509,7 +637,9 @@ export async function refreshCurrentSharedUser(): Promise<SharedUser | null> {
       return null;
     }
   }
-  return toSharedUser(fb.auth().currentUser);
+  const refreshedUser = fb.auth().currentUser;
+  if (refreshedUser) void syncUsernameEmailMapping(fb, refreshedUser);
+  return toSharedUser(refreshedUser);
 }
 
 export async function changeSharedPassword(
@@ -566,6 +696,7 @@ export async function subscribeSharedAuth(
 ): Promise<() => void> {
   const fb = await ensureFirebase();
   return fb.auth().onAuthStateChanged((user) => {
+    if (user) void syncUsernameEmailMapping(fb, user);
     onUserChange(toSharedUser(user));
   });
 }
