@@ -1,6 +1,8 @@
 /**
  * Xác thực dùng chung cho toàn bộ workspace (các nhánh dùng chung 1 phiên Firebase Auth).
- * Sử dụng cùng project & cơ chế lưu phiên IndexedDB với Sổ chi tiêu để đồng bộ mượt mà.
+ * - Tài khoản mới: đăng ký bằng Email thật + Username + Mật khẩu.
+ * - Tài khoản cũ: vẫn đăng nhập được bằng Username cũ (`@bcdkt-6b7a8.firebaseapp.com`)
+ *   và có thể gắn thêm Email thật để dùng chức năng Quên mật khẩu.
  */
 
 const FALLBACK_FIREBASE_CONFIG = {
@@ -21,19 +23,31 @@ export const FIREBASE_CONFIG = getFirebaseConfig();
 
 const USERNAME_EMAIL_DOMAIN = FIREBASE_CONFIG.authDomain || 'bcdkt-6b7a8.firebaseapp.com';
 const FB_SDK_VERSION = '10.12.2';
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/;
 
 export interface SharedUser {
   uid: string;
   email: string | null;
   username: string;
+  displayName?: string | null;
+  isLegacyEmail: boolean;
 }
 
 interface FirebaseCompatAuthUser {
   uid: string;
   email: string | null;
+  displayName: string | null;
+  emailVerified: boolean;
   delete: () => Promise<void>;
   reauthenticateWithCredential: (credential: unknown) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
+  updateProfile: (profile: { displayName?: string | null }) => Promise<void>;
+  verifyBeforeUpdateEmail: (
+    newEmail: string,
+    actionCodeSettings?: { url: string },
+  ) => Promise<void>;
+  reload: () => Promise<void>;
 }
 
 interface FirebaseCompatAuth {
@@ -46,6 +60,13 @@ interface FirebaseCompatAuth {
     email: string,
     password: string,
   ) => Promise<{ user: FirebaseCompatAuthUser }>;
+  sendPasswordResetEmail: (
+    email: string,
+    actionCodeSettings?: { url: string },
+  ) => Promise<void>;
+  verifyPasswordResetCode: (code: string) => Promise<string>;
+  confirmPasswordReset: (code: string, newPassword: string) => Promise<void>;
+  applyActionCode: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
   currentUser: FirebaseCompatAuthUser | null;
 }
@@ -163,11 +184,25 @@ export function normalizeUsername(value: string): string {
   return String(value || '').trim().toLowerCase();
 }
 
+export function normalizeEmail(value: string): string {
+  return String(value || '').trim().toLowerCase();
+}
+
+export function isLegacyAuthEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return email.trim().toLowerCase().endsWith(`@${USERNAME_EMAIL_DOMAIN.toLowerCase()}`);
+}
+
 export function usernameToInternalEmail(username: string): string {
   return `${normalizeUsername(username)}@${USERNAME_EMAIL_DOMAIN}`;
 }
 
-export function extractUsername(user: { email?: string | null } | null): string {
+export function extractUsername(user: {
+  email?: string | null;
+  displayName?: string | null;
+} | null): string {
+  const display = user?.displayName?.trim();
+  if (display) return display;
   if (!user?.email) return 'Tài khoản';
   return user.email.split('@')[0] || 'Tài khoản';
 }
@@ -177,23 +212,38 @@ export function toSharedUser(user: FirebaseCompatAuthUser | null): SharedUser | 
   return {
     uid: user.uid,
     email: user.email,
+    displayName: user.displayName,
     username: extractUsername(user),
+    isLegacyEmail: isLegacyAuthEmail(user.email),
   };
+}
+
+function getActionContinueUrl(): string {
+  if (typeof window === 'undefined') return '';
+  return `${window.location.origin}${window.location.pathname}`;
 }
 
 export function mapAuthError(error: unknown): string {
   const err = error as { code?: string; message?: string } | null;
   const code = err?.code || '';
   const messages: Record<string, string> = {
-    'app/username-taken': 'Username này đã được sử dụng. Hãy chọn tên khác.',
-    'app/account-not-found': 'Không tìm thấy tài khoản. Kiểm tra lại username.',
-    'auth/email-already-in-use': 'Username này đã được sử dụng.',
-    'auth/invalid-email': 'Không tạo được định danh nội bộ. Hãy kiểm tra cấu hình.',
+    'app/username-taken': 'Tên đăng nhập này đã được sử dụng. Hãy chọn tên khác.',
+    'app/account-not-found':
+      'Không tìm thấy tài khoản cũ này. Nếu đã gắn email, hãy đăng nhập bằng email.',
+    'auth/email-already-in-use': 'Email này đã được sử dụng cho tài khoản khác.',
+    'auth/invalid-email': 'Email không đúng định dạng.',
     'auth/weak-password': 'Mật khẩu quá yếu. Hãy dùng ít nhất 6 ký tự.',
     'auth/user-not-found': 'Không tìm thấy tài khoản này.',
-    'auth/wrong-password': 'Username hoặc mật khẩu không đúng.',
-    'auth/invalid-credential': 'Username hoặc mật khẩu không đúng.',
+    'auth/wrong-password': 'Thông tin đăng nhập hoặc mật khẩu không đúng.',
+    'auth/invalid-credential': 'Thông tin đăng nhập hoặc mật khẩu không đúng.',
+    'auth/user-disabled': 'Tài khoản này đã bị vô hiệu hóa.',
     'auth/requires-recent-login': 'Phiên đăng nhập đã cũ. Hãy đăng xuất rồi đăng nhập lại.',
+    'auth/expired-action-code': 'Liên kết xác thực đã hết hạn. Vui lòng gửi yêu cầu mới.',
+    'auth/invalid-action-code': 'Liên kết xác thực không hợp lệ hoặc đã được sử dụng.',
+    'auth/operation-not-allowed': 'Thao tác này chưa được bật trong Firebase Authentication.',
+    'auth/unauthorized-continue-uri':
+      'Domain hiện tại chưa được thêm vào Authorized domains trên Firebase Console.',
+    'auth/invalid-continue-uri': 'Đường dẫn quay lại không hợp lệ.',
     'auth/too-many-requests': 'Có quá nhiều lần thử. Hãy đợi rồi thử lại.',
     'auth/network-request-failed': 'Không có kết nối mạng. Hãy thử lại.',
     'permission-denied':
@@ -232,16 +282,38 @@ async function claimUsername(
   });
 }
 
-export async function signInWithUsername(rawUsername: string, password: string): Promise<SharedUser> {
-  const username = normalizeUsername(rawUsername);
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    throw { message: 'Username phải dài 3–20 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới.' };
+export async function signInWithIdentifier(
+  rawIdentifier: string,
+  password: string,
+): Promise<SharedUser> {
+  const identifier = String(rawIdentifier || '').trim();
+  if (!identifier) {
+    throw { message: 'Vui lòng nhập email hoặc tên đăng nhập.' };
   }
   if (!password) {
     throw { message: 'Vui lòng nhập mật khẩu.' };
   }
 
   const fb = await ensureFirebase();
+
+  // Đăng nhập trực tiếp bằng Email thật (không cần tra cứu Firestore, không lộ email người dùng)
+  if (identifier.includes('@')) {
+    const email = normalizeEmail(identifier);
+    if (!EMAIL_REGEX.test(email)) {
+      throw { message: 'Email không đúng định dạng.' };
+    }
+    const cred = await fb.auth().signInWithEmailAndPassword(email, password);
+    return toSharedUser(cred.user)!;
+  }
+
+  // Hỗ trợ đăng nhập tương thích cho tài khoản cũ chưa gắn email
+  const username = normalizeUsername(identifier);
+  if (!USERNAME_REGEX.test(username)) {
+    throw {
+      message: 'Nhập email hợp lệ hoặc tên đăng nhập cũ (3–20 ký tự, chữ không dấu, số, dấu _).',
+    };
+  }
+
   const db = fb.firestore();
   const usernameDoc = await db.collection('usernames').doc(username).get();
   if (!usernameDoc.exists) {
@@ -250,18 +322,29 @@ export async function signInWithUsername(rawUsername: string, password: string):
     throw err;
   }
 
-  const cred = await fb.auth().signInWithEmailAndPassword(usernameToInternalEmail(username), password);
+  const cred = await fb
+    .auth()
+    .signInWithEmailAndPassword(usernameToInternalEmail(username), password);
   return toSharedUser(cred.user)!;
 }
 
-export async function registerWithUsername(
+export async function registerWithEmailAndUsername(
   rawUsername: string,
+  rawEmail: string,
   password: string,
   confirmPassword: string,
 ): Promise<SharedUser> {
   const username = normalizeUsername(rawUsername);
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+  const email = normalizeEmail(rawEmail);
+
+  if (!USERNAME_REGEX.test(username)) {
     throw { message: 'Username phải dài 3–20 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới.' };
+  }
+  if (!EMAIL_REGEX.test(email)) {
+    throw { message: 'Vui lòng nhập email thật đúng định dạng.' };
+  }
+  if (isLegacyAuthEmail(email)) {
+    throw { message: 'Vui lòng dùng địa chỉ email thật của bạn (Gmail, Outlook...).' };
   }
   if (password.length < 6) {
     throw { message: 'Mật khẩu cần có ít nhất 6 ký tự.' };
@@ -272,12 +355,10 @@ export async function registerWithUsername(
 
   const fb = await ensureFirebase();
   const auth = fb.auth();
-  const credential = await auth.createUserWithEmailAndPassword(
-    usernameToInternalEmail(username),
-    password,
-  );
+  const credential = await auth.createUserWithEmailAndPassword(email, password);
   try {
     await claimUsername(fb, username, credential.user.uid);
+    await credential.user.updateProfile({ displayName: username });
   } catch (claimErr) {
     try {
       await credential.user.delete();
@@ -292,6 +373,123 @@ export async function registerWithUsername(
     throw claimErr;
   }
   return toSharedUser(credential.user)!;
+}
+
+export async function requestPasswordReset(rawEmail: string): Promise<void> {
+  const email = normalizeEmail(rawEmail);
+  if (!EMAIL_REGEX.test(email)) {
+    throw { message: 'Vui lòng nhập địa chỉ email hợp lệ.' };
+  }
+  if (isLegacyAuthEmail(email)) {
+    throw { message: 'Tài khoản này chưa gắn email thật nên không nhận được mail khôi phục.' };
+  }
+
+  const fb = await ensureFirebase();
+  const continueUrl = getActionContinueUrl();
+  try {
+    await fb
+      .auth()
+      .sendPasswordResetEmail(email, continueUrl ? { url: continueUrl } : undefined);
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code || '';
+    // Chống dò email (anti-enumeration): không báo khác biệt khi email không tồn tại
+    if (code === 'auth/user-not-found') return;
+    // Nếu domain hiện tại (VD preview) chưa nằm trong Authorized domains thì gửi bằng URL mặc định
+    if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') {
+      await fb.auth().sendPasswordResetEmail(email);
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function checkPasswordResetCode(code: string): Promise<string> {
+  const fb = await ensureFirebase();
+  return fb.auth().verifyPasswordResetCode(code);
+}
+
+export async function completePasswordReset(
+  code: string,
+  newPassword: string,
+  confirmPassword: string,
+): Promise<void> {
+  if (newPassword.length < 6) {
+    throw { message: 'Mật khẩu mới cần có ít nhất 6 ký tự.' };
+  }
+  if (newPassword !== confirmPassword) {
+    throw { message: 'Hai mật khẩu mới không khớp.' };
+  }
+  const fb = await ensureFirebase();
+  await fb.auth().confirmPasswordReset(code, newPassword);
+}
+
+export async function applyEmailActionCode(code: string): Promise<void> {
+  const fb = await ensureFirebase();
+  await fb.auth().applyActionCode(code);
+}
+
+export async function requestLinkOrChangeEmail(
+  currentPassword: string,
+  rawNewEmail: string,
+): Promise<string> {
+  if (!currentPassword) {
+    throw { message: 'Vui lòng nhập mật khẩu hiện tại.' };
+  }
+  const newEmail = normalizeEmail(rawNewEmail);
+  if (!EMAIL_REGEX.test(newEmail)) {
+    throw { message: 'Vui lòng nhập email thật đúng định dạng.' };
+  }
+  if (isLegacyAuthEmail(newEmail)) {
+    throw { message: 'Vui lòng dùng địa chỉ email thật của bạn (Gmail, Outlook...).' };
+  }
+
+  const fb = await ensureFirebase();
+  const currentUser = fb.auth().currentUser;
+  if (!currentUser?.email) {
+    throw { message: 'Bạn chưa đăng nhập.' };
+  }
+  if (normalizeEmail(currentUser.email) === newEmail) {
+    throw { message: 'Email mới phải khác email hiện tại.' };
+  }
+
+  const cred = fb.auth.EmailAuthProvider.credential(currentUser.email, currentPassword);
+  await currentUser.reauthenticateWithCredential(cred);
+
+  // Giữ lại username cũ vào displayName trước khi chuyển sang email thật
+  if (!currentUser.displayName?.trim()) {
+    const legacyName = extractUsername(currentUser);
+    if (legacyName && legacyName !== 'Tài khoản') {
+      await currentUser.updateProfile({ displayName: legacyName });
+    }
+  }
+
+  const continueUrl = getActionContinueUrl();
+  try {
+    await currentUser.verifyBeforeUpdateEmail(
+      newEmail,
+      continueUrl ? { url: continueUrl } : undefined,
+    );
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code || '';
+    if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') {
+      await currentUser.verifyBeforeUpdateEmail(newEmail);
+    } else {
+      throw err;
+    }
+  }
+  return newEmail;
+}
+
+export async function refreshCurrentSharedUser(): Promise<SharedUser | null> {
+  const fb = await ensureFirebase();
+  const currentUser = fb.auth().currentUser;
+  if (!currentUser) return null;
+  try {
+    await currentUser.reload();
+  } catch {
+    // Ignore transient reload error
+  }
+  return toSharedUser(fb.auth().currentUser);
 }
 
 export async function changeSharedPassword(

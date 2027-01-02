@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Wallet } from 'lucide-react';
 import { AccountControls } from './components/AccountControls';
-import { ChangePasswordModal, SharedAuthModal, type AuthModalMode } from './components/AuthModals';
+import {
+  ChangePasswordModal,
+  LinkEmailModal,
+  ResetPasswordModal,
+  SharedAuthModal,
+  type AuthModalMode,
+} from './components/AuthModals';
 import { ThemeSwitch } from './components/ThemeSwitch';
 import {
   pushChiTieuRestoreToFirebase,
@@ -9,7 +15,9 @@ import {
 } from './lib/chiTieuRestore';
 import { PinProvider } from './lib/pinContext';
 import {
+  applyEmailActionCode,
   mapAuthError,
+  refreshCurrentSharedUser,
   signOutShared,
   subscribeSharedAuth,
   type SharedUser,
@@ -37,6 +45,7 @@ import {
 import { BRANCH_MODULES, getBranchById } from './modules/registry';
 import { NotesModule } from './modules/notes/NotesModule';
 import { PlannerModule } from './modules/planner/PlannerModule';
+import { getTodayISO, occursOnDate } from './modules/planner/utils';
 import { SoChiTieuModule } from './modules/SoChiTieuModule';
 import { SoNoModule } from './modules/SoNoModule';
 import { applyWorkspaceTheme, getInitialTheme } from './modules/theme';
@@ -156,6 +165,8 @@ export default function App() {
     mode: 'login',
   });
   const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [linkEmailModalOpen, setLinkEmailModalOpen] = useState(false);
+  const [resetOobCode, setResetOobCode] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false);
   const [soNoSyncStatus, setSoNoSyncStatus] = useState<SyncState>('out');
   const [soNoQr, setSoNoQr] = useState<string>(() => readLocalQrImage());
@@ -207,6 +218,74 @@ export default function App() {
       plannerSync.detach();
     };
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    const oobCode = params.get('oobCode');
+    if (!mode || !oobCode) return;
+
+    const cleanActionQuery = () => {
+      const next = new URLSearchParams(window.location.search);
+      for (const key of ['mode', 'oobCode', 'apiKey', 'lang', 'continueUrl']) {
+        next.delete(key);
+      }
+      const query = next.toString();
+      const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    };
+
+    cleanActionQuery();
+
+    if (mode === 'resetPassword') {
+      setResetOobCode(oobCode);
+      return;
+    }
+
+    if (mode !== 'verifyAndChangeEmail' && mode !== 'verifyEmail') return;
+
+    let active = true;
+    applyEmailActionCode(oobCode)
+      .then(() => refreshCurrentSharedUser())
+      .then((updatedUser) => {
+        if (!active) return;
+        if (updatedUser) setUser(updatedUser);
+        showToast('Đã xác nhận email khôi phục thành công ✓', 'ok');
+      })
+      .catch(async (err) => {
+        const refreshed = await refreshCurrentSharedUser().catch(() => null);
+        if (!active) return;
+        if (refreshed) setUser(refreshed);
+        const code = (err as { code?: string } | null)?.code;
+        if (code === 'auth/invalid-action-code') {
+          showToast(
+            'Liên kết xác nhận không còn hiệu lực (có thể đã được xác nhận trước đó).',
+            refreshed && !refreshed.isLegacyEmail ? 'ok' : 'err',
+          );
+          return;
+        }
+        showToast(mapAuthError(err), 'err');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!user?.isLegacyEmail) return;
+    const onFocus = () => {
+      void refreshCurrentSharedUser()
+        .then((updated) => {
+          if (updated && updated.email !== user.email) {
+            setUser(updated);
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [user?.isLegacyEmail, user?.email]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -277,6 +356,26 @@ export default function App() {
   const handleOpenAuth = useCallback((mode: AuthModalMode = 'login') => {
     setAuthModal({ open: true, mode });
   }, []);
+
+  const handleOpenForgotPassword = useCallback(() => {
+    setAuthModal({ open: true, mode: 'forgot' });
+  }, []);
+
+  const handleRefreshUser = useCallback(() => {
+    if (!user) return;
+    void refreshCurrentSharedUser()
+      .then((updated) => {
+        if (
+          updated &&
+          (updated.email !== user.email ||
+            updated.displayName !== user.displayName ||
+            updated.isLegacyEmail !== user.isLegacyEmail)
+        ) {
+          setUser(updated);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
 
   const handleAuthenticated = useCallback(() => {
     reloadChiTieuModule();
@@ -413,6 +512,10 @@ export default function App() {
   );
 
   const currentBranchMeta = getBranchById(activeBranch);
+  const todayISO = getTodayISO();
+  const openTasksCount = plannerData.tasks.filter(
+    (t) => !t.done && occursOnDate(t, todayISO),
+  ).length;
   const unifiedSync = getUnifiedSyncInfo(
     user,
     isOnline,
@@ -468,21 +571,56 @@ export default function App() {
           {BRANCH_MODULES.map((branch) => {
             const Icon = branch.icon;
             const isActive = activeBranch === branch.id;
+            const badgeCount = branch.id === 'planner' ? openTasksCount : 0;
             return (
               <button
                 key={branch.id}
                 type="button"
                 onClick={() => setActiveBranch(branch.id)}
-                title={!sidebarOpen ? branch.name : undefined}
+                title={
+                  !sidebarOpen
+                    ? badgeCount > 0
+                      ? `${branch.name} (${badgeCount})`
+                      : branch.name
+                    : undefined
+                }
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                className={`relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[var(--accent)] text-[var(--on-accent)] font-medium'
                     : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
                 } ${!sidebarOpen ? 'justify-center px-0' : ''}`}
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />
-                {sidebarOpen && <span className="truncate">{branch.shortName}</span>}
+                {sidebarOpen && (
+                  <>
+                    <span className="truncate">{branch.shortName}</span>
+                    {badgeCount > 0 && (
+                      <span
+                        aria-label={`${badgeCount} việc chưa hoàn thành hôm nay`}
+                        className={`ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold tabular-nums ${
+                          isActive
+                            ? 'bg-black/15 text-[var(--on-accent)]'
+                            : 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        }`}
+                      >
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
+                  </>
+                )}
+                {!sidebarOpen && badgeCount > 0 && (
+                  <span
+                    aria-label={`${badgeCount} việc chưa hoàn thành hôm nay`}
+                    className={`absolute right-1 top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums ${
+                      isActive
+                        ? 'bg-[var(--surface)] text-[var(--accent)]'
+                        : 'bg-[var(--accent)] text-[var(--on-accent)]'
+                    }`}
+                  >
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -497,18 +635,31 @@ export default function App() {
             <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
               {BRANCH_MODULES.map((branch) => {
                 const isActive = activeBranch === branch.id;
+                const badgeCount = branch.id === 'planner' ? openTasksCount : 0;
                 return (
                   <button
                     key={branch.id}
                     type="button"
                     onClick={() => setActiveBranch(branch.id)}
-                    className={`inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                         : 'text-[var(--muted)] hover:bg-[var(--surface-soft)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    {branch.shortName}
+                    <span>{branch.shortName}</span>
+                    {badgeCount > 0 && (
+                      <span
+                        aria-label={`${badgeCount} việc chưa hoàn thành hôm nay`}
+                        className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded px-1 text-[10px] font-semibold leading-none tabular-nums ${
+                          isActive
+                            ? 'bg-black/15 text-[var(--on-accent)]'
+                            : 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        }`}
+                      >
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -522,6 +673,9 @@ export default function App() {
                 compact
                 onOpenAuth={handleOpenAuth}
                 onOpenChangePassword={() => setPwModalOpen(true)}
+                onOpenForgotPassword={handleOpenForgotPassword}
+                onOpenLinkEmail={() => setLinkEmailModalOpen(true)}
+                onRefreshUser={handleRefreshUser}
                 onSignOut={handleSignOut}
                 onExportAll={handleExportAll}
                 onImportAll={handleImportAll}
@@ -559,6 +713,9 @@ export default function App() {
               authLoading={authLoading}
               onOpenAuth={handleOpenAuth}
               onOpenChangePassword={() => setPwModalOpen(true)}
+              onOpenForgotPassword={handleOpenForgotPassword}
+              onOpenLinkEmail={() => setLinkEmailModalOpen(true)}
+              onRefreshUser={handleRefreshUser}
               onSignOut={handleSignOut}
               onExportAll={handleExportAll}
               onImportAll={handleImportAll}
@@ -619,11 +776,30 @@ export default function App() {
       <SharedAuthModal
         open={authModal.open}
         mode={authModal.mode}
+        defaultEmail={user && !user.isLegacyEmail ? user.email || '' : ''}
+        legacyAccountWarning={Boolean(user?.isLegacyEmail)}
         onModeChange={(mode) => setAuthModal((prev) => ({ ...prev, mode }))}
         onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
         onAuthenticated={handleAuthenticated}
       />
-      <ChangePasswordModal open={pwModalOpen} onClose={() => setPwModalOpen(false)} />
+      <ChangePasswordModal
+        open={pwModalOpen}
+        onClose={() => setPwModalOpen(false)}
+        onForgotPassword={handleOpenForgotPassword}
+      />
+      <LinkEmailModal
+        open={linkEmailModalOpen}
+        user={user}
+        onClose={() => setLinkEmailModalOpen(false)}
+      />
+      <ResetPasswordModal
+        oobCode={resetOobCode}
+        onClose={() => setResetOobCode(null)}
+        onSuccessToLogin={() => {
+          setResetOobCode(null);
+          setAuthModal({ open: true, mode: 'login' });
+        }}
+      />
 
       {/* Quiet status toast */}
       {toast && (

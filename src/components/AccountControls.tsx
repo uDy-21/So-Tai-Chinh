@@ -5,6 +5,9 @@ import {
   KeyRound,
   LockKeyhole,
   LogOut,
+  Mail,
+  MailPlus,
+  MailQuestion,
   ShieldCheck,
   Upload,
   UserRound,
@@ -19,6 +22,9 @@ interface AccountControlsProps {
   compact?: boolean;
   onOpenAuth: (mode: AuthModalMode) => void;
   onOpenChangePassword: () => void;
+  onOpenForgotPassword: () => void;
+  onOpenLinkEmail: () => void;
+  onRefreshUser?: () => void;
   onSignOut: () => void;
   onExportAll: () => void;
   onImportAll: (file: File) => void;
@@ -30,6 +36,9 @@ export function AccountControls({
   compact = false,
   onOpenAuth,
   onOpenChangePassword,
+  onOpenForgotPassword,
+  onOpenLinkEmail,
+  onRefreshUser,
   onSignOut,
   onExportAll,
   onImportAll,
@@ -108,7 +117,11 @@ export function AccountControls({
     <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setMenuOpen((open) => !open)}
+        onClick={() => {
+          const next = !menuOpen;
+          setMenuOpen(next);
+          if (next) onRefreshUser?.();
+        }}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         title={user.username}
@@ -126,11 +139,26 @@ export function AccountControls({
       {menuOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+6px)] z-40 min-w-[200px] rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-lg"
+          className="absolute right-0 top-[calc(100%+6px)] z-40 min-w-[248px] max-w-[296px] rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-lg"
         >
           <div className="border-b border-[var(--line)] px-2.5 py-2">
             <div className="truncate text-sm font-semibold text-[var(--ink)]">{user.username}</div>
-            <div className="text-[11px] text-[var(--muted)]">Tài khoản dùng chung</div>
+            {user.isLegacyEmail ? (
+              <div className="mt-0.5 text-[11px] font-medium text-[var(--warn)]">
+                Chưa gắn email khôi phục
+              </div>
+            ) : (
+              <div className="mt-1 space-y-0.5">
+                <div className="text-[10px] font-medium text-[var(--muted)]">Email liên kết</div>
+                <div
+                  className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink)]"
+                  title={user.email || undefined}
+                >
+                  <Mail className="h-3 w-3 shrink-0 text-[var(--accent)]" />
+                  <span className="truncate">{user.email || '—'}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <button
@@ -144,6 +172,36 @@ export function AccountControls({
           >
             <KeyRound className="h-4 w-4 text-[var(--muted)]" />
             <span>Đổi mật khẩu</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenForgotPassword();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-soft)] cursor-pointer"
+          >
+            <MailQuestion className="h-4 w-4 text-[var(--muted)]" />
+            <span>Quên mật khẩu</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenLinkEmail();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-soft)] cursor-pointer"
+          >
+            {user.isLegacyEmail ? (
+              <MailPlus className="h-4 w-4 text-[var(--warn)]" />
+            ) : (
+              <Mail className="h-4 w-4 text-[var(--muted)]" />
+            )}
+            <span>{user.isLegacyEmail ? 'Gắn email khôi phục' : 'Đổi email khôi phục'}</span>
           </button>
 
           <button
