@@ -14,7 +14,7 @@ interface UndoState {
   previous: PlannerData;
 }
 
-export function NotesModule({ isActive, data, onChangeData }: NotesModuleProps) {
+export function NotesModule({ isActive, user, data, onChangeData }: NotesModuleProps) {
   const [undoState, setUndoState] = useState<UndoState | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
@@ -97,6 +97,8 @@ export function NotesModule({ isActive, data, onChangeData }: NotesModuleProps) 
         </div>
 
         <NotesPane
+          isActive={isActive}
+          isSignedIn={Boolean(user)}
           scratchpad={data.scratchpad}
           notes={data.notes}
           onScratchpadChange={handleScratchpadChange}

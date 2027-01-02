@@ -36,10 +36,6 @@ export function writeLocalQrImage(dataUrl: string): void {
   }
 }
 
-function approxBytesOfDataUrl(dataUrl: string): number {
-  return dataUrl.length;
-}
-
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -86,10 +82,10 @@ export async function compressQrImage(file: File): Promise<{ dataUrl: string; si
     const img = await loadImageElement(objectUrl);
 
     let dataUrl = encodeCanvasJpeg(img, MAX_QR_DIMENSION, 0.84);
-    if (approxBytesOfDataUrl(dataUrl) > MAX_QR_DATA_URL_BYTES) {
+    if (dataUrl.length > MAX_QR_DATA_URL_BYTES) {
       dataUrl = encodeCanvasJpeg(img, 500, 0.74);
     }
-    if (approxBytesOfDataUrl(dataUrl) > MAX_QR_DATA_URL_BYTES) {
+    if (dataUrl.length > MAX_QR_DATA_URL_BYTES) {
       dataUrl = encodeCanvasJpeg(img, 380, 0.65);
     }
 

@@ -49,11 +49,6 @@
   }
 }
 
-.font-num {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

@@ -21,6 +21,7 @@ import type {
 } from '../../lib/plannerSync';
 import {
   formatDateHeading,
+  formatEventTimeLabel,
   formatMonthTitle,
   getMonthGrid,
   getPriorityLabel,
@@ -30,6 +31,7 @@ import {
   occursOnDate,
   parseQuickTime,
   PRIORITY_OPTIONS,
+  PRIORITY_ORDER,
   REPEAT_OPTIONS,
   TASK_CATEGORIES,
   WEEKDAY_HEADERS,
@@ -37,6 +39,49 @@ import {
 
 type CalendarLayout = 'grid' | 'compact';
 const CALENDAR_LAYOUT_KEY = 'planner_calendar_layout';
+
+interface DayItems {
+  dayTasks: PlannerTask[];
+  dayEvents: PlannerEvent[];
+  taskPending: number;
+}
+
+const EMPTY_DAY_ITEMS: DayItems = {
+  dayTasks: [],
+  dayEvents: [],
+  taskPending: 0,
+};
+
+function compareDayTasks(a: PlannerTask, b: PlannerTask): number {
+  if (a.done !== b.done) return a.done ? 1 : -1;
+  if (a.time && b.time) return a.time.localeCompare(b.time);
+  if (a.time) return -1;
+  if (b.time) return 1;
+  return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+}
+
+function buildDayItemsMap(
+  cells: Array<{ iso: string }>,
+  tasks: PlannerTask[],
+  events: PlannerEvent[],
+): Map<string, DayItems> {
+  const map = new Map<string, DayItems>();
+
+  for (const cell of cells) {
+    const dayEvents = events
+      .filter((ev) => occursOnDate(ev, cell.iso))
+      .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99'));
+    const dayTasks = tasks.filter((t) => occursOnDate(t, cell.iso)).sort(compareDayTasks);
+    if (dayEvents.length === 0 && dayTasks.length === 0) continue;
+    map.set(cell.iso, {
+      dayTasks,
+      dayEvents,
+      taskPending: dayTasks.filter((t) => !t.done).length,
+    });
+  }
+
+  return map;
+}
 
 function getInitialLayout(): CalendarLayout {
   try {
@@ -117,44 +162,12 @@ export function CalendarPane({
 
   const cells = useMemo(() => getMonthGrid(viewYear, viewMonth0), [viewYear, viewMonth0]);
 
-  const dayItemsMap = useMemo(() => {
-    const pOrder = { high: 0, normal: 1, low: 2 };
-    const map = new Map<
-      string,
-      {
-        dayTasks: PlannerTask[];
-        dayEvents: PlannerEvent[];
-        taskPending: number;
-      }
-    >();
-
-    for (const cell of cells) {
-      const dayEvents = events
-        .filter((ev) => occursOnDate(ev, cell.iso))
-        .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99'));
-      const dayTasks = tasks
-        .filter((t) => occursOnDate(t, cell.iso))
-        .sort((a, b) => {
-          if (a.done !== b.done) return a.done ? 1 : -1;
-          if (a.time && b.time) return a.time.localeCompare(b.time);
-          if (a.time) return -1;
-          if (b.time) return 1;
-          return pOrder[a.priority] - pOrder[b.priority];
-        });
-      const taskPending = dayTasks.filter((t) => !t.done).length;
-      if (dayEvents.length > 0 || dayTasks.length > 0) {
-        map.set(cell.iso, { dayTasks, dayEvents, taskPending });
-      }
-    }
-    return map;
-  }, [cells, tasks, events]);
-
-  const selectedDayInfo = dayItemsMap.get(selectedDate) || {
-    dayTasks: [],
-    dayEvents: [],
-    taskPending: 0,
-  };
-  const { dayTasks, dayEvents, taskPending: pendingDayCount } = selectedDayInfo;
+  const dayItemsMap = useMemo(
+    () => buildDayItemsMap(cells, tasks, events),
+    [cells, tasks, events],
+  );
+  const { dayTasks, dayEvents, taskPending: pendingDayCount } =
+    dayItemsMap.get(selectedDate) || EMPTY_DAY_ITEMS;
 
   const goPrevMonth = () => {
     if (viewMonth0 === 0) {
@@ -450,11 +463,7 @@ export function CalendarPane({
                 );
               }
 
-              const timeLabel = ev.startTime
-                ? ev.endTime
-                  ? `${ev.startTime} – ${ev.endTime}`
-                  : ev.startTime
-                : 'Cả ngày';
+              const timeLabel = formatEventTimeLabel(ev);
               const repeatLabel = getRepeatLabel(ev.repeat);
 
               return (

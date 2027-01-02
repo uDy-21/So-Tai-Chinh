@@ -1,5 +1,6 @@
 import { SO_NO_STORAGE_KEY } from '../modules/dataReaders';
 import { ensureFirebase, type FirebaseCompatDocRef, type SharedUser } from './sharedAuth';
+import { clearWindowTimer, isBrowserOffline, isPermissionDeniedError } from './syncHelpers';
 
 /**
  * Đồng bộ dữ liệu Sổ nợ đặt hộ lên Firebase Firestore cùng dự án với Sổ chi tiêu.
@@ -81,26 +82,6 @@ function writeLocalPayload(p: SoNoPayload): void {
   }
 }
 
-export function getSyncStateLabel(state: SyncState): string {
-  switch (state) {
-    case 'ok':
-      return 'Đã đồng bộ Firebase';
-    case 'syncing':
-      return 'Đang đồng bộ…';
-    case 'conn':
-      return 'Đang kết nối…';
-    case 'offline':
-      return 'Mất mạng (lưu tạm)';
-    case 'err':
-      return 'Chưa đồng bộ, sẽ thử lại';
-    case 'ro':
-      return 'Từ chối quyền ghi Firestore';
-    case 'out':
-    default:
-      return 'Chưa đăng nhập (lưu máy)';
-  }
-}
-
 export interface SoNoSyncCallbacks {
   onStatusChange: (status: SyncState) => void;
   onRemoteApplied: () => void;
@@ -117,27 +98,15 @@ class SoNoSyncController {
   private lastSyncedCanonical = '';
   private flushTimer: number | null = null;
   private retryTimer: number | null = null;
-  private status: SyncState = 'out';
   private callbacks: SoNoSyncCallbacks | null = null;
 
   private setStatus(next: SyncState) {
-    this.status = next;
     this.callbacks?.onStatusChange(next);
   }
 
-  public getStatus(): SyncState {
-    return this.status;
-  }
-
   public detach(): void {
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
-    if (this.retryTimer !== null) {
-      window.clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
+    this.retryTimer = clearWindowTimer(this.retryTimer);
     if (this.unsub) {
       this.unsub();
       this.unsub = null;
@@ -176,7 +145,7 @@ class SoNoSyncController {
       // Ignore storage access errors
     }
 
-    this.setStatus(navigator.onLine === false ? 'offline' : 'conn');
+    this.setStatus(isBrowserOffline() ? 'offline' : 'conn');
 
     try {
       const fb = await ensureFirebase();
@@ -192,14 +161,13 @@ class SoNoSyncController {
         },
         (err) => {
           if (this.docRef !== ref) return;
-          const code = (err as { code?: string } | null)?.code || '';
-          if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+          if (isPermissionDeniedError(err)) {
             this.docRef = null;
             this.dirty = false;
             this.setStatus('ro');
-          } else {
-            this.setStatus(navigator.onLine === false ? 'offline' : 'err');
+            return;
           }
+          this.setStatus(isBrowserOffline() ? 'offline' : 'err');
         },
       );
     } catch {
@@ -222,7 +190,7 @@ class SoNoSyncController {
 
     if (!this.ready) {
       if (snap.metadata.fromCache) {
-        this.setStatus(navigator.onLine === false ? 'offline' : 'conn');
+        this.setStatus(isBrowserOffline() ? 'offline' : 'conn');
         return;
       }
 
@@ -308,19 +276,12 @@ class SoNoSyncController {
     this.pendingJson = canonical;
     this.dirty = true;
 
-    if (navigator.onLine === false) {
+    if (isBrowserOffline()) {
       this.setStatus('offline');
       return;
     }
 
     this.scheduleFlush(550);
-  }
-
-  public pushCurrentLocal(): void {
-    const raw = localStorage.getItem(SO_NO_STORAGE_KEY);
-    if (raw) {
-      this.notifyLocalWrite(raw);
-    }
   }
 
   /**
@@ -331,10 +292,7 @@ class SoNoSyncController {
     const normalized = normalizePayload(rawPayload);
     const canonical = canonicalOf(normalized);
 
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
 
     this.restoring = true;
     this.dirty = true;
@@ -363,14 +321,12 @@ class SoNoSyncController {
       this.ready = true;
       this.setStatus('ok');
     } catch (err) {
-      const code = (err as { code?: string } | null)?.code || '';
-      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+      if (isPermissionDeniedError(err)) {
         this.dirty = false;
         this.setStatus('ro');
       } else {
         this.dirty = true;
-        const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-        this.setStatus(offline ? 'offline' : 'err');
+        this.setStatus(isBrowserOffline() ? 'offline' : 'err');
       }
       throw err;
     } finally {
@@ -393,9 +349,7 @@ class SoNoSyncController {
   }
 
   private scheduleFlush(delayMs: number): void {
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
     this.setStatus('syncing');
     this.flushTimer = window.setTimeout(() => {
       this.flushTimer = null;
@@ -405,7 +359,7 @@ class SoNoSyncController {
 
   private async flush(): Promise<void> {
     if (this.flushing || !this.docRef || !this.ready || !this.dirty) return;
-    if (navigator.onLine === false) {
+    if (isBrowserOffline()) {
       this.setStatus('offline');
       return;
     }
@@ -430,17 +384,15 @@ class SoNoSyncController {
       this.setStatus('ok');
     } catch (err) {
       this.flushing = false;
-      const code = (err as { code?: string } | null)?.code || '';
-      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+      if (isPermissionDeniedError(err)) {
         this.docRef = null;
         this.dirty = false;
         this.setStatus('ro');
         return;
       }
       this.dirty = true;
-      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-      this.setStatus(offline ? 'offline' : 'err');
-      if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
+      this.setStatus(isBrowserOffline() ? 'offline' : 'err');
+      this.retryTimer = clearWindowTimer(this.retryTimer);
       this.retryTimer = window.setTimeout(() => {
         this.retryTimer = null;
         if (this.dirty && this.docRef) void this.flush();

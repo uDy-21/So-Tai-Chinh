@@ -53,15 +53,13 @@ export const BRANCH_MODULES: BranchModule[] = [
     id: 'notes',
     name: 'Ghi chú',
     shortName: 'Ghi chú',
-    description: 'Nháp nhanh tự lưu, danh sách ghi chú ghim và tìm kiếm đồng bộ đám mây.',
+    description: 'Tạo ghi chú mới, ghim, đổi màu, khóa bằng mã PIN và tìm kiếm đồng bộ đám mây.',
     icon: NotebookPen,
     storageKey: PLANNER_STORAGE_KEY,
     keepAlive: true,
     enabledByDefault: true,
   },
 ];
-
-export const FEATURE_BRANCHES = BRANCH_MODULES;
 
 export function getBranchById(id: string): BranchModule {
   return BRANCH_MODULES.find((m) => m.id === id) || BRANCH_MODULES[0];

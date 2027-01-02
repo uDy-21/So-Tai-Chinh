@@ -1,9 +1,21 @@
-import { useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Pin, Save, Search, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Lock,
+  LockOpen,
+  Pin,
+  Save,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useAccountPin } from '../../lib/pinContext';
 import type { NoteColor, PlannerNote } from '../../lib/plannerSync';
 import { formatTimeAgo, makeId } from './utils';
 
 interface NotesPaneProps {
+  isActive?: boolean;
+  isSignedIn?: boolean;
   scratchpad: string;
   notes: PlannerNote[];
   onScratchpadChange: (text: string) => void;
@@ -61,6 +73,8 @@ function getColorMeta(color?: NoteColor) {
 }
 
 export function NotesPane({
+  isActive = true,
+  isSignedIn = false,
   scratchpad,
   notes,
   onScratchpadChange,
@@ -71,13 +85,25 @@ export function NotesPane({
   const [search, setSearch] = useState('');
   const [expandedNoteId, setExpandedNoteId] = useState<string | null>(null);
   const bodyRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const { hasPin, pinReady, openPinSettings, requestPinVerification } = useAccountPin();
+
+  // Tự động đóng ghi chú đã khóa khi chuyển sang nhánh khác để lần mở sau luôn yêu cầu mã PIN
+  useEffect(() => {
+    if (isActive || !expandedNoteId) return;
+    const expanded = notes.find((n) => n.id === expandedNoteId);
+    if (expanded?.locked) {
+      setExpandedNoteId(null);
+    }
+  }, [isActive, expandedNoteId, notes]);
 
   const sortedNotes = useMemo(() => {
     const q = search.trim().toLowerCase();
     return notes
       .filter((n) => {
         if (!q) return true;
-        return n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q);
+        if (n.title.toLowerCase().includes(q)) return true;
+        if (n.locked) return false;
+        return n.body.toLowerCase().includes(q);
       })
       .sort((a, b) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
@@ -101,6 +127,44 @@ export function NotesPane({
     };
     onPromoteScratchToNote(created);
     // Hiện sang bên phải dưới dạng đóng (collapsed)
+    setExpandedNoteId(null);
+  };
+
+  const handleToggleExpand = async (note: PlannerNote) => {
+    if (expandedNoteId === note.id) {
+      setExpandedNoteId(null);
+      return;
+    }
+
+    if (note.locked) {
+      if (!isSignedIn) {
+        openPinSettings();
+        return;
+      }
+      if (!pinReady && !hasPin) return;
+      if (hasPin) {
+        const verified = await requestPinVerification({
+          title: 'Mở ghi chú đã khóa',
+          description: 'Nhập mã PIN để xem và chỉnh sửa ghi chú này.',
+          confirmLabel: 'Mở khóa',
+        });
+        if (!verified) return;
+      }
+    }
+
+    setExpandedNoteId(note.id);
+  };
+
+  const handleToggleLock = (note: PlannerNote) => {
+    if (note.locked) {
+      onUpdateNote({ ...note, locked: false, updatedAt: Date.now() });
+      return;
+    }
+    if (!hasPin) {
+      openPinSettings();
+      return;
+    }
+    onUpdateNote({ ...note, locked: true, updatedAt: Date.now() });
     setExpandedNoteId(null);
   };
 
@@ -164,17 +228,16 @@ export function NotesPane({
             sortedNotes.map((note) => {
               const isExpanded = expandedNoteId === note.id;
               const colorMeta = getColorMeta(note.color);
-              const preview = note.body.replace(/\s+/g, ' ').trim();
 
               return (
                 <div
                   key={note.id}
                   className={`overflow-hidden rounded-xl border transition-colors ${colorMeta.cardClass}`}
                 >
-                  {/* Collapsed header / toggle row */}
+                  {/* Collapsed header / toggle row (no content preview) */}
                   <button
                     type="button"
-                    onClick={() => setExpandedNoteId((curr) => (curr === note.id ? null : note.id))}
+                    onClick={() => void handleToggleExpand(note)}
                     aria-expanded={isExpanded}
                     className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
                   >
@@ -190,14 +253,15 @@ export function NotesPane({
                           aria-label="Đã ghim"
                         />
                       )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[var(--ink)]">
-                          {note.title || 'Không tiêu đề'}
-                        </div>
-                        {!isExpanded && preview && (
-                          <div className="truncate text-xs text-[var(--muted)]">{preview}</div>
-                        )}
-                      </div>
+                      {note.locked && (
+                        <Lock
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                          aria-label="Đã khóa"
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ink)]">
+                        {note.title || 'Không tiêu đề'}
+                      </span>
                     </div>
                     <span className="shrink-0 text-[11px] text-[var(--muted)] tabular-nums">
                       {formatTimeAgo(note.updatedAt)}
@@ -225,7 +289,7 @@ export function NotesPane({
                         className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--ink)] placeholder:text-[var(--muted)]"
                       />
 
-                      {/* Color picker + Pin + Delete */}
+                      {/* Color picker + Lock + Pin + Delete */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5" role="group" aria-label="Đổi màu ghi chú">
                           {NOTE_COLORS.map((c) => {
@@ -252,7 +316,24 @@ export function NotesPane({
                           })}
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleLock(note)}
+                            aria-pressed={Boolean(note.locked)}
+                            className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                              note.locked
+                                ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+                                : 'border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            {note.locked ? (
+                              <LockOpen className="h-3.5 w-3.5" />
+                            ) : (
+                              <Lock className="h-3.5 w-3.5" />
+                            )}
+                            <span>{note.locked ? 'Bỏ khóa' : 'Khóa'}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() =>

@@ -7,6 +7,7 @@ import {
   pushChiTieuRestoreToFirebase,
   validateChiTieuBackup,
 } from './lib/chiTieuRestore';
+import { PinProvider } from './lib/pinContext';
 import {
   mapAuthError,
   signOutShared,
@@ -42,6 +43,16 @@ import { applyWorkspaceTheme, getInitialTheme } from './modules/theme';
 import type { BranchId, ThemeMode } from './modules/types';
 
 const ACTIVE_BRANCH_KEY = 'so_tai_chinh_active_branch';
+const NOOP = () => {};
+
+function saveSafetyBackup(key: string): void {
+  try {
+    const prev = localStorage.getItem(key);
+    if (prev) localStorage.setItem(`${key}_bak`, prev);
+  } catch {
+    // Ignore quota errors on safety backup
+  }
+}
 
 function getInitialBranch(): BranchId {
   const hash = window.location.hash.replace(/^#\/?/, '').trim();
@@ -163,10 +174,6 @@ export default function App() {
     }, 3500);
   }, []);
 
-  const refreshSnapshot = useCallback(() => {
-    // Kept as module context hook for future branches
-  }, []);
-
   const reloadChiTieuModule = useCallback(() => {
     setReloadKeys((prev) => ({ ...prev, chiTieu: prev.chiTieu + 1 }));
   }, []);
@@ -205,10 +212,7 @@ export default function App() {
     if (authLoading) return;
     void soNoSync.attach(user, {
       onStatusChange: (status) => setSoNoSyncStatus(status),
-      onRemoteApplied: () => {
-        reloadSoNoModule();
-        refreshSnapshot();
-      },
+      onRemoteApplied: reloadSoNoModule,
     });
     void soNoQrSync.attach(user, (nextQr) => {
       setSoNoQr(nextQr);
@@ -219,7 +223,7 @@ export default function App() {
         setPlannerData(nextData);
       },
     });
-  }, [user, authLoading, reloadSoNoModule, refreshSnapshot]);
+  }, [user, authLoading, reloadSoNoModule]);
 
   useEffect(() => {
     const onOnline = () => {
@@ -253,8 +257,7 @@ export default function App() {
     if (window.location.hash !== `#/${activeBranch}`) {
       window.history.replaceState(null, '', `#/${activeBranch}`);
     }
-    refreshSnapshot();
-  }, [activeBranch, refreshSnapshot]);
+  }, [activeBranch]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -263,22 +266,9 @@ export default function App() {
         setActiveBranch(hash as BranchId);
       }
     };
-    const onStorage = (event: StorageEvent) => {
-      if (
-        event.key === CHI_TIEU_STORAGE_KEY ||
-        event.key === SO_NO_STORAGE_KEY ||
-        event.key === null
-      ) {
-        refreshSnapshot();
-      }
-    };
     window.addEventListener('hashchange', onHashChange);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener('hashchange', onHashChange);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, [refreshSnapshot]);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -290,15 +280,13 @@ export default function App() {
 
   const handleAuthenticated = useCallback(() => {
     reloadChiTieuModule();
-    refreshSnapshot();
     showToast('Đã đăng nhập tài khoản chung.', 'ok');
-  }, [reloadChiTieuModule, refreshSnapshot, showToast]);
+  }, [reloadChiTieuModule, showToast]);
 
   const handleSignOut = async () => {
     try {
       await signOutShared();
       reloadChiTieuModule();
-      refreshSnapshot();
       showToast('Đã đăng xuất tài khoản chung.', 'ok');
     } catch (err) {
       showToast(mapAuthError(err), 'err');
@@ -333,15 +321,6 @@ export default function App() {
       if (user) {
         showToast('Đang khôi phục và đồng bộ lên đám mây…', 'ok');
       }
-
-      const saveSafetyBackup = (key: string) => {
-        try {
-          const prev = localStorage.getItem(key);
-          if (prev) localStorage.setItem(`${key}_bak`, prev);
-        } catch {
-          // Ignore quota errors on safety backup
-        }
-      };
 
       const restoredNames: string[] = [];
 
@@ -378,7 +357,6 @@ export default function App() {
         chiTieu: hasChiTieu ? prev.chiTieu + 1 : prev.chiTieu,
         soNo: hasSoNo ? prev.soNo + 1 : prev.soNo,
       }));
-      refreshSnapshot();
       showToast(
         user
           ? `Đã khôi phục và đồng bộ: ${restoredNames.join(', ')} ✓`
@@ -451,7 +429,8 @@ export default function App() {
         : 'text-[var(--muted)]';
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--canvas)] text-[var(--ink)] md:flex-row">
+    <PinProvider user={user} onToast={showToast}>
+      <div className="flex h-screen flex-col overflow-hidden bg-[var(--canvas)] text-[var(--ink)] md:flex-row">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden md:flex md:shrink-0 md:flex-col border-r border-[var(--line)] bg-[var(--surface)] transition-all duration-200 ${
@@ -595,7 +574,7 @@ export default function App() {
             isActive={activeBranch === 'chi-tieu'}
             reloadKey={reloadKeys.chiTieu}
             onNavigate={setActiveBranch}
-            onDataChange={refreshSnapshot}
+            onDataChange={NOOP}
             onOpenAuth={handleOpenAuth}
             onSyTextChange={handleChiTieuSyChange}
           />
@@ -606,7 +585,7 @@ export default function App() {
             reloadKey={reloadKeys.soNo}
             qrImage={soNoQr}
             onNavigate={setActiveBranch}
-            onDataChange={refreshSnapshot}
+            onDataChange={NOOP}
             onOpenAuth={handleOpenAuth}
             onStorageWrite={handleSoNoStorageWrite}
             onQrUpload={handleQrUpload}
@@ -620,7 +599,7 @@ export default function App() {
             data={plannerData}
             onChangeData={handlePlannerChange}
             onNavigate={setActiveBranch}
-            onDataChange={refreshSnapshot}
+            onDataChange={NOOP}
             onOpenAuth={handleOpenAuth}
           />
           <NotesModule
@@ -630,7 +609,7 @@ export default function App() {
             data={plannerData}
             onChangeData={handlePlannerChange}
             onNavigate={setActiveBranch}
-            onDataChange={refreshSnapshot}
+            onDataChange={NOOP}
             onOpenAuth={handleOpenAuth}
           />
         </main>
@@ -659,6 +638,7 @@ export default function App() {
           {toast.text}
         </div>
       )}
-    </div>
+      </div>
+    </PinProvider>
   );
 }

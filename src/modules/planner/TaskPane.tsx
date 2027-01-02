@@ -15,11 +15,46 @@ import {
   makeId,
   parseQuickTime,
   PRIORITY_OPTIONS,
+  PRIORITY_ORDER,
   REPEAT_OPTIONS,
   TASK_CATEGORIES,
 } from './utils';
 
 type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'done';
+
+function matchesTaskFilter(
+  task: PlannerTask,
+  filter: TaskFilter,
+  categoryFilter: TaskCategory | 'Tất cả',
+  todayISO: string,
+): boolean {
+  if (categoryFilter !== 'Tất cả' && task.category !== categoryFilter) return false;
+  if (filter === 'done') return task.done;
+  if (task.done) return false;
+  if (filter === 'inbox') return !task.date;
+  if (filter === 'today') return Boolean(task.date) && task.date <= todayISO;
+  return Boolean(task.date) && task.date > todayISO;
+}
+
+function compareTasks(a: PlannerTask, b: PlannerTask, filter: TaskFilter): number {
+  if (filter === 'done') return (b.completedAt || 0) - (a.completedAt || 0);
+  if (a.date !== b.date) return (a.date || '9999').localeCompare(b.date || '9999');
+  if (a.time !== b.time) return (a.time || '99:99').localeCompare(b.time || '99:99');
+  return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
+}
+
+function getEmptyTaskMessage(filter: TaskFilter): string {
+  switch (filter) {
+    case 'today':
+      return 'Không còn việc nào tồn đọng cho hôm nay.';
+    case 'upcoming':
+      return 'Chưa có việc nào được xếp cho những ngày tới.';
+    case 'inbox':
+      return 'Hộp chờ đang trống — thêm việc chưa xếp ngày tại đây.';
+    case 'done':
+      return 'Chưa có việc nào được đánh dấu hoàn thành.';
+  }
+}
 
 interface TaskPaneProps {
   tasks: PlannerTask[];
@@ -66,24 +101,13 @@ export function TaskPane({
     return { today, upcoming, inbox, done };
   }, [tasks, todayISO]);
 
-  const filteredTasks = useMemo(() => {
-    const pOrder = { high: 0, normal: 1, low: 2 };
-    return tasks
-      .filter((t) => {
-        if (categoryFilter !== 'Tất cả' && t.category !== categoryFilter) return false;
-        if (filter === 'done') return t.done;
-        if (t.done) return false;
-        if (filter === 'inbox') return !t.date;
-        if (filter === 'today') return Boolean(t.date) && t.date <= todayISO;
-        return Boolean(t.date) && t.date > todayISO;
-      })
-      .sort((a, b) => {
-        if (filter === 'done') return (b.completedAt || 0) - (a.completedAt || 0);
-        if (a.date !== b.date) return (a.date || '9999').localeCompare(b.date || '9999');
-        if (a.time !== b.time) return (a.time || '99:99').localeCompare(b.time || '99:99');
-        return pOrder[a.priority] - pOrder[b.priority];
-      });
-  }, [tasks, filter, categoryFilter, todayISO]);
+  const filteredTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => matchesTaskFilter(t, filter, categoryFilter, todayISO))
+        .sort((a, b) => compareTasks(a, b, filter)),
+    [tasks, filter, categoryFilter, todayISO],
+  );
 
   const handleFilterChange = (next: TaskFilter) => {
     setFilter(next);
@@ -226,13 +250,7 @@ export function TaskPane({
       <div className="mt-4 divide-y divide-[var(--line)] border-t border-[var(--line)]">
         {filteredTasks.length === 0 ? (
           <div className="py-10 text-center text-sm text-[var(--muted)]">
-            {filter === 'today'
-              ? 'Không còn việc nào tồn đọng cho hôm nay.'
-              : filter === 'upcoming'
-                ? 'Chưa có việc nào được xếp cho những ngày tới.'
-                : filter === 'inbox'
-                  ? 'Hộp chờ đang trống — thêm việc chưa xếp ngày tại đây.'
-                  : 'Chưa có việc nào được đánh dấu hoàn thành.'}
+            {getEmptyTaskMessage(filter)}
           </div>
         ) : (
           filteredTasks.map((task) => {

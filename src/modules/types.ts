@@ -14,15 +14,10 @@ export interface ModuleContext {
   onOpenAuth: (mode?: 'login' | 'register') => void;
 }
 
-export interface ModuleSummaryBadge {
-  label: string;
-  tone?: 'neutral' | 'positive' | 'negative' | 'warning';
-}
-
 export interface BranchModule {
   /** Định danh duy nhất của nhánh (dùng cho route/hash và lưu trạng thái) */
   id: BranchId;
-  /** Tên đầy đủ hiển thị ở đầu trang và trang Tổng quan */
+  /** Tên đầy đủ hiển thị ở thanh tiêu đề */
   name: string;
   /** Tên ngắn gọn cho thanh điều hướng một dòng */
   shortName: string;
@@ -40,59 +35,4 @@ export interface BranchModule {
   keepAlive?: boolean;
   /** Tùy chỉnh hiện/ẩn nhánh trong thanh điều hướng */
   enabledByDefault?: boolean;
-}
-
-export interface ChiTieuSnapshot {
-  hasData: boolean;
-  netWorthK: number;
-  assetsK: number;
-  liabilitiesK: number;
-  receivableK: number;
-  balanceDiffK: number;
-  monthIncomeK: number;
-  monthExpenseK: number;
-  monthTxCount: number;
-  totalTxCount: number;
-  latestDate: string | null;
-  recent: Array<{
-    id: number;
-    date: string;
-    title: string;
-    summary: string;
-    amountK: number | null;
-    kind: 'in' | 'out' | 'transfer' | 'debt' | 'other';
-  }>;
-}
-
-export interface SoNoSnapshot {
-  hasData: boolean;
-  totalOwedVnd: number;
-  activeDebtorsCount: number;
-  settledCount: number;
-  draftsCount: number;
-  draftsTotalVnd: number;
-  overdueDebtors: Array<{
-    name: string;
-    amountVnd: number;
-    days: number;
-  }>;
-  topDebtors: Array<{
-    name: string;
-    amountVnd: number;
-    days: number;
-  }>;
-  totalTxCount: number;
-  hasBankInfo: boolean;
-}
-
-export interface WorkspaceSnapshot {
-  chiTieu: ChiTieuSnapshot;
-  soNo: SoNoSnapshot;
-  reconciliation: {
-    chiTieuReceivableVnd: number;
-    soNoTotalOwedVnd: number;
-    diffVnd: number;
-    isSynced: boolean;
-  };
-  updatedAt: number;
 }

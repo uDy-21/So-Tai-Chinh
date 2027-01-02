@@ -15,6 +15,17 @@ export const REPEAT_OPTIONS: Array<{ value: TaskRepeat; label: string }> = [
   { value: 'monthly', label: 'Hằng tháng' },
 ];
 
+export const PRIORITY_ORDER: Record<TaskPriority, number> = {
+  high: 0,
+  normal: 1,
+  low: 2,
+};
+
+export function formatEventTimeLabel(event: { startTime: string; endTime: string }): string {
+  if (!event.startTime) return 'Cả ngày';
+  return event.endTime ? `${event.startTime} – ${event.endTime}` : event.startTime;
+}
+
 export const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const WEEKDAY_NAMES_VI = [

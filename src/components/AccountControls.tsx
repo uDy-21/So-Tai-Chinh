@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, KeyRound, LogOut, Upload, UserRound } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  KeyRound,
+  LockKeyhole,
+  LogOut,
+  ShieldCheck,
+  Upload,
+  UserRound,
+} from 'lucide-react';
+import { useAccountPin } from '../lib/pinContext';
 import type { SharedUser } from '../lib/sharedAuth';
 import type { AuthModalMode } from './AuthModals';
 
@@ -25,6 +35,7 @@ export function AccountControls({
   onImportAll,
 }: AccountControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { hasPin, pinReady, openPinSettings } = useAccountPin();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -133,6 +144,24 @@ export function AccountControls({
           >
             <KeyRound className="h-4 w-4 text-[var(--muted)]" />
             <span>Đổi mật khẩu</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!pinReady && !hasPin}
+            onClick={() => {
+              setMenuOpen(false);
+              openPinSettings();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-soft)] disabled:opacity-60 cursor-pointer"
+          >
+            {hasPin ? (
+              <LockKeyhole className="h-4 w-4 text-[var(--muted)]" />
+            ) : (
+              <ShieldCheck className="h-4 w-4 text-[var(--muted)]" />
+            )}
+            <span>{hasPin ? 'Đổi mã PIN' : 'Tạo mã PIN'}</span>
           </button>
 
           <button

@@ -204,6 +204,12 @@ export function mapAuthError(error: unknown): string {
   return messages[code] || `Không thực hiện được: ${code || err?.message || 'lỗi không xác định'}`;
 }
 
+export function resolveAuthErrorMessage(error: unknown): string {
+  const custom = (error as { code?: string; message?: string } | null) || {};
+  if (custom.code) return mapAuthError(error);
+  return custom.message || mapAuthError(error);
+}
+
 async function claimUsername(
   fb: FirebaseCompatNamespace,
   username: string,
@@ -315,6 +321,19 @@ export async function changeSharedPassword(
   const cred = fb.auth.EmailAuthProvider.credential(currentUser.email, oldPassword);
   await currentUser.reauthenticateWithCredential(cred);
   await currentUser.updatePassword(newPassword);
+}
+
+export async function verifyCurrentUserPassword(password: string): Promise<void> {
+  if (!password) {
+    throw { message: 'Vui lòng nhập mật khẩu tài khoản.' };
+  }
+  const fb = await ensureFirebase();
+  const currentUser = fb.auth().currentUser;
+  if (!currentUser?.email) {
+    throw { message: 'Bạn chưa đăng nhập.' };
+  }
+  const cred = fb.auth.EmailAuthProvider.credential(currentUser.email, password);
+  await currentUser.reauthenticateWithCredential(cred);
 }
 
 export async function signOutShared(): Promise<void> {

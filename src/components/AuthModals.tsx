@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   changeSharedPassword,
-  mapAuthError,
   registerWithUsername,
+  resolveAuthErrorMessage,
   signInWithUsername,
 } from '../lib/sharedAuth';
 
@@ -66,8 +66,7 @@ export function SharedAuthModal({
       onAuthenticated();
       onClose();
     } catch (err) {
-      const custom = (err as { code?: string; message?: string }) || {};
-      setError(custom.code ? mapAuthError(err) : custom.message || mapAuthError(err));
+      setError(resolveAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -217,11 +216,7 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
       setMsg({ text: 'Đổi mật khẩu thành công ✓', ok: true });
       window.setTimeout(onClose, 1000);
     } catch (err) {
-      const custom = (err as { code?: string; message?: string }) || {};
-      setMsg({
-        text: custom.code ? mapAuthError(err) : custom.message || mapAuthError(err),
-        ok: false,
-      });
+      setMsg({ text: resolveAuthErrorMessage(err), ok: false });
     } finally {
       setSubmitting(false);
     }

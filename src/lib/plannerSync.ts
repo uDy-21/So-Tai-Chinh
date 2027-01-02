@@ -1,8 +1,9 @@
 import { ensureFirebase, type FirebaseCompatDocRef, type SharedUser } from './sharedAuth';
 import type { SyncState } from './soNoSync';
+import { clearWindowTimer, isBrowserOffline, isPermissionDeniedError } from './syncHelpers';
 
 /**
- * Đồng bộ dữ liệu Lịch & Việc (Calendar, To-do, Notepad) lên Firestore:
+ * Đồng bộ dữ liệu Lịch, Việc cần làm và Ghi chú lên Firestore:
  * Lưu tại: users/{uid}/book/planner_book
  * (Tách biệt hoàn toàn khỏi Sổ chi tiêu: cfg, e*, nYYYY và Sổ nợ: debt_book, debt_qr)
  */
@@ -53,6 +54,7 @@ export interface PlannerNote {
   title: string;
   body: string;
   pinned: boolean;
+  locked?: boolean;
   color?: NoteColor;
   updatedAt: number;
 }
@@ -135,6 +137,7 @@ function normalizeNote(raw: unknown): PlannerNote | null {
     title,
     body,
     pinned: Boolean(o.pinned),
+    ...(o.locked ? { locked: true } : {}),
     ...(color !== 'default' ? { color } : {}),
     updatedAt: typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? o.updatedAt : Date.now(),
   };
@@ -199,27 +202,15 @@ class PlannerSyncController {
   private lastSyncedCanonical = '';
   private flushTimer: number | null = null;
   private retryTimer: number | null = null;
-  private status: SyncState = 'out';
   private callbacks: PlannerSyncCallbacks | null = null;
 
   private setStatus(next: SyncState) {
-    this.status = next;
     this.callbacks?.onStatusChange(next);
   }
 
-  public getStatus(): SyncState {
-    return this.status;
-  }
-
   public detach(): void {
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
-    if (this.retryTimer !== null) {
-      window.clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
+    this.retryTimer = clearWindowTimer(this.retryTimer);
     if (this.unsub) {
       this.unsub();
       this.unsub = null;
@@ -259,7 +250,7 @@ class PlannerSyncController {
       // Ignore storage access errors
     }
 
-    this.setStatus(navigator.onLine === false ? 'offline' : 'conn');
+    this.setStatus(isBrowserOffline() ? 'offline' : 'conn');
 
     try {
       const fb = await ensureFirebase();
@@ -275,14 +266,13 @@ class PlannerSyncController {
         },
         (err) => {
           if (this.docRef !== ref) return;
-          const code = (err as { code?: string } | null)?.code || '';
-          if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+          if (isPermissionDeniedError(err)) {
             this.docRef = null;
             this.dirty = false;
             this.setStatus('ro');
-          } else {
-            this.setStatus(navigator.onLine === false ? 'offline' : 'err');
+            return;
           }
+          this.setStatus(isBrowserOffline() ? 'offline' : 'err');
         },
       );
     } catch {
@@ -302,7 +292,7 @@ class PlannerSyncController {
 
     if (!this.ready) {
       if (snap.metadata.fromCache) {
-        this.setStatus(navigator.onLine === false ? 'offline' : 'conn');
+        this.setStatus(isBrowserOffline() ? 'offline' : 'conn');
         return;
       }
 
@@ -379,8 +369,7 @@ class PlannerSyncController {
     this.pendingJson = canonical;
     this.dirty = true;
 
-    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (offline) {
+    if (isBrowserOffline()) {
       this.setStatus('offline');
       return;
     }
@@ -392,10 +381,7 @@ class PlannerSyncController {
     const normalized = normalizePlannerData(rawPayload);
     const canonical = canonicalOf(normalized);
 
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
 
     this.restoring = true;
     this.dirty = true;
@@ -425,14 +411,12 @@ class PlannerSyncController {
       this.setStatus('ok');
       return normalized;
     } catch (err) {
-      const code = (err as { code?: string } | null)?.code || '';
-      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+      if (isPermissionDeniedError(err)) {
         this.dirty = false;
         this.setStatus('ro');
       } else {
         this.dirty = true;
-        const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-        this.setStatus(offline ? 'offline' : 'err');
+        this.setStatus(isBrowserOffline() ? 'offline' : 'err');
       }
       throw err;
     } finally {
@@ -455,9 +439,7 @@ class PlannerSyncController {
   }
 
   private scheduleFlush(delayMs: number): void {
-    if (this.flushTimer !== null) {
-      window.clearTimeout(this.flushTimer);
-    }
+    this.flushTimer = clearWindowTimer(this.flushTimer);
     this.setStatus('syncing');
     this.flushTimer = window.setTimeout(() => {
       this.flushTimer = null;
@@ -467,8 +449,7 @@ class PlannerSyncController {
 
   private async flush(): Promise<void> {
     if (this.flushing || !this.docRef || !this.ready || !this.dirty) return;
-    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    if (isOffline) {
+    if (isBrowserOffline()) {
       this.setStatus('offline');
       return;
     }
@@ -493,17 +474,15 @@ class PlannerSyncController {
       this.setStatus('ok');
     } catch (err) {
       this.flushing = false;
-      const code = (err as { code?: string } | null)?.code || '';
-      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+      if (isPermissionDeniedError(err)) {
         this.docRef = null;
         this.dirty = false;
         this.setStatus('ro');
         return;
       }
       this.dirty = true;
-      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
-      this.setStatus(offline ? 'offline' : 'err');
-      if (this.retryTimer !== null) window.clearTimeout(this.retryTimer);
+      this.setStatus(isBrowserOffline() ? 'offline' : 'err');
+      this.retryTimer = clearWindowTimer(this.retryTimer);
       this.retryTimer = window.setTimeout(() => {
         this.retryTimer = null;
         if (this.dirty && this.docRef) void this.flush();
