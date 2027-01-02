@@ -3,7 +3,7 @@ import type { SharedUser } from '../lib/sharedAuth';
 
 export type ThemeMode = 'light' | 'dark';
 
-export type BranchId = 'chi-tieu' | 'so-no' | (string & {});
+export type BranchId = 'chi-tieu' | 'so-no' | 'planner' | 'notes' | (string & {});
 
 export interface ModuleContext {
   theme: ThemeMode;

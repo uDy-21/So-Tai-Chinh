@@ -27,7 +27,15 @@ import {
   parseBackupPayload,
   SO_NO_STORAGE_KEY,
 } from './modules/dataReaders';
+import {
+  PLANNER_STORAGE_KEY,
+  plannerSync,
+  readLocalPlannerData,
+  type PlannerData,
+} from './lib/plannerSync';
 import { BRANCH_MODULES, getBranchById } from './modules/registry';
+import { NotesModule } from './modules/notes/NotesModule';
+import { PlannerModule } from './modules/planner/PlannerModule';
 import { SoChiTieuModule } from './modules/SoChiTieuModule';
 import { SoNoModule } from './modules/SoNoModule';
 import { applyWorkspaceTheme, getInitialTheme } from './modules/theme';
@@ -56,8 +64,9 @@ function getUnifiedSyncInfo(
   isOnline: boolean,
   chiTieuSy: { text: string; cls: string },
   soNoSyncStatus: SyncState,
+  plannerSyncStatus: SyncState,
 ): { text: string; tone: 'ok' | 'warn' | 'err' | 'muted' } {
-  if (!isOnline || soNoSyncStatus === 'offline') {
+  if (!isOnline || soNoSyncStatus === 'offline' || plannerSyncStatus === 'offline') {
     return {
       text: '⚠ Đang mất mạng - dữ liệu tạm lưu trên máy này',
       tone: 'warn',
@@ -75,13 +84,13 @@ function getUnifiedSyncInfo(
       tone: 'err',
     };
   }
-  if (soNoSyncStatus === 'ro') {
+  if (soNoSyncStatus === 'ro' || plannerSyncStatus === 'ro') {
     return {
       text: '⚠ Cloud từ chối ghi (thiếu quyền)',
       tone: 'err',
     };
   }
-  if (soNoSyncStatus === 'err') {
+  if (soNoSyncStatus === 'err' || plannerSyncStatus === 'err') {
     return {
       text: '⚠ Chưa lưu được lên máy chủ, sẽ thử lại',
       tone: 'err',
@@ -93,13 +102,21 @@ function getUnifiedSyncInfo(
       tone: 'warn',
     };
   }
-  if (soNoSyncStatus === 'syncing' || chiTieuSy.text.includes('Đang đồng bộ')) {
+  if (
+    soNoSyncStatus === 'syncing' ||
+    plannerSyncStatus === 'syncing' ||
+    chiTieuSy.text.includes('Đang đồng bộ')
+  ) {
     return {
       text: '☁ Đang đồng bộ thay đổi lên đám mây…',
       tone: 'muted',
     };
   }
-  if (soNoSyncStatus === 'conn' || chiTieuSy.text.includes('Đang kết nối')) {
+  if (
+    soNoSyncStatus === 'conn' ||
+    plannerSyncStatus === 'conn' ||
+    chiTieuSy.text.includes('Đang kết nối')
+  ) {
     return {
       text: '☁ Đang kết nối để đồng bộ…',
       tone: 'muted',
@@ -131,6 +148,8 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine !== false);
   const [soNoSyncStatus, setSoNoSyncStatus] = useState<SyncState>('out');
   const [soNoQr, setSoNoQr] = useState<string>(() => readLocalQrImage());
+  const [plannerSyncStatus, setPlannerSyncStatus] = useState<SyncState>('out');
+  const [plannerData, setPlannerData] = useState<PlannerData>(() => readLocalPlannerData());
   const [chiTieuSy, setChiTieuSy] = useState<{ text: string; cls: string }>({
     text: '',
     cls: '',
@@ -178,6 +197,7 @@ export default function App() {
       unsubscribe?.();
       soNoSync.detach();
       soNoQrSync.detach();
+      plannerSync.detach();
     };
   }, []);
 
@@ -193,16 +213,24 @@ export default function App() {
     void soNoQrSync.attach(user, (nextQr) => {
       setSoNoQr(nextQr);
     });
+    void plannerSync.attach(user, {
+      onStatusChange: (status) => setPlannerSyncStatus(status),
+      onRemoteApplied: (nextData) => {
+        setPlannerData(nextData);
+      },
+    });
   }, [user, authLoading, reloadSoNoModule, refreshSnapshot]);
 
   useEffect(() => {
     const onOnline = () => {
       setIsOnline(true);
       soNoSync.handleOnline();
+      plannerSync.handleOnline();
     };
     const onOffline = () => {
       setIsOnline(false);
       soNoSync.handleOffline();
+      plannerSync.handleOffline();
     };
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -338,6 +366,13 @@ export default function App() {
         if (!hasSoNo) restoredNames.push('Ảnh QR');
       }
 
+      if (parsed.planner !== undefined) {
+        saveSafetyBackup(PLANNER_STORAGE_KEY);
+        const restoredPlanner = await plannerSync.forcePushRestore(user, parsed.planner);
+        setPlannerData(restoredPlanner);
+        restoredNames.push('Lịch & Việc');
+      }
+
       // Chỉ tải lại nhánh bị ảnh hưởng SAU KHI Firebase đã xác nhận lưu xong bản khôi phục
       setReloadKeys((prev) => ({
         chiTieu: hasChiTieu ? prev.chiTieu + 1 : prev.chiTieu,
@@ -388,8 +423,25 @@ export default function App() {
     return copyQrImageToClipboard(soNoQr);
   }, [soNoQr]);
 
+  const handlePlannerChange = useCallback(
+    (updater: PlannerData | ((prev: PlannerData) => PlannerData)) => {
+      setPlannerData((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        plannerSync.notifyLocalWrite(next);
+        return next;
+      });
+    },
+    [],
+  );
+
   const currentBranchMeta = getBranchById(activeBranch);
-  const unifiedSync = getUnifiedSyncInfo(user, isOnline, chiTieuSy, soNoSyncStatus);
+  const unifiedSync = getUnifiedSyncInfo(
+    user,
+    isOnline,
+    chiTieuSy,
+    soNoSyncStatus,
+    plannerSyncStatus,
+  );
 
   const syncToneClass =
     unifiedSync.tone === 'err'
@@ -560,6 +612,26 @@ export default function App() {
             onQrUpload={handleQrUpload}
             onQrDelete={handleQrDelete}
             onQrCopy={handleQrCopy}
+          />
+          <PlannerModule
+            theme={theme}
+            user={user}
+            isActive={activeBranch === 'planner'}
+            data={plannerData}
+            onChangeData={handlePlannerChange}
+            onNavigate={setActiveBranch}
+            onDataChange={refreshSnapshot}
+            onOpenAuth={handleOpenAuth}
+          />
+          <NotesModule
+            theme={theme}
+            user={user}
+            isActive={activeBranch === 'notes'}
+            data={plannerData}
+            onChangeData={handlePlannerChange}
+            onNavigate={setActiveBranch}
+            onDataChange={refreshSnapshot}
+            onOpenAuth={handleOpenAuth}
           />
         </main>
       </div>

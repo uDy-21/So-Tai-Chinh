@@ -1,4 +1,5 @@
-import { BookOpen, HandCoins } from 'lucide-react';
+import { BookOpen, CalendarCheck2, HandCoins, NotebookPen } from 'lucide-react';
+import { PLANNER_STORAGE_KEY } from '../lib/plannerSync';
 import { CHI_TIEU_STORAGE_KEY, SO_NO_STORAGE_KEY } from './dataReaders';
 import { CHI_TIEU_URL } from './SoChiTieuModule';
 import { SO_NO_URL } from './SoNoModule';
@@ -35,6 +36,26 @@ export const BRANCH_MODULES: BranchModule[] = [
     storageKey: SO_NO_STORAGE_KEY,
     unitLabel: 'Đồng (VND)',
     iframeSrc: SO_NO_URL,
+    keepAlive: true,
+    enabledByDefault: true,
+  },
+  {
+    id: 'planner',
+    name: 'Lịch & Việc',
+    shortName: 'Lịch & Việc',
+    description: 'Lịch tháng, danh sách việc cần làm và việc lặp lại đồng bộ đám mây.',
+    icon: CalendarCheck2,
+    storageKey: PLANNER_STORAGE_KEY,
+    keepAlive: true,
+    enabledByDefault: true,
+  },
+  {
+    id: 'notes',
+    name: 'Ghi chú',
+    shortName: 'Ghi chú',
+    description: 'Nháp nhanh tự lưu, danh sách ghi chú ghim và tìm kiếm đồng bộ đám mây.',
+    icon: NotebookPen,
+    storageKey: PLANNER_STORAGE_KEY,
     keepAlive: true,
     enabledByDefault: true,
   },

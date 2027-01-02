@@ -1,3 +1,4 @@
+import { PLANNER_STORAGE_KEY } from '../lib/plannerSync';
 import { SO_NO_QR_STORAGE_KEY } from '../lib/soNoQrSync';
 import type { ChiTieuSnapshot, SoNoSnapshot, WorkspaceSnapshot } from './types';
 
@@ -379,6 +380,10 @@ export function exportCombinedBackup(): CombinedBackupPayload {
     if (qrImg) {
       modules[SO_NO_QR_STORAGE_KEY] = qrImg;
     }
+    const plannerRaw = safeParseJson<unknown>(localStorage.getItem(PLANNER_STORAGE_KEY));
+    if (plannerRaw && typeof plannerRaw === 'object') {
+      modules[PLANNER_STORAGE_KEY] = plannerRaw;
+    }
   } catch {
     // Ignore storage access errors
   }
@@ -405,6 +410,7 @@ export interface ParsedBackupResult {
   chiTieu?: unknown;
   soNo?: unknown;
   soNoQr?: string;
+  planner?: unknown;
 }
 
 /**
@@ -441,11 +447,15 @@ export function parseBackupPayload(text: string): ParsedBackupResult {
       SO_NO_QR_STORAGE_KEY in mods && typeof mods[SO_NO_QR_STORAGE_KEY] === 'string'
         ? mods[SO_NO_QR_STORAGE_KEY]
         : undefined;
+    const planner =
+      PLANNER_STORAGE_KEY in mods && mods[PLANNER_STORAGE_KEY] && typeof mods[PLANNER_STORAGE_KEY] === 'object'
+        ? mods[PLANNER_STORAGE_KEY]
+        : undefined;
 
-    if (!chiTieu && !soNo && soNoQr === undefined) {
-      return { ok: false, error: 'File sao lưu không chứa dữ liệu của Sổ chi tiêu hoặc Sổ nợ.' };
+    if (!chiTieu && !soNo && soNoQr === undefined && !planner) {
+      return { ok: false, error: 'File sao lưu không chứa dữ liệu của Sổ chi tiêu, Sổ nợ hoặc Lịch & Việc.' };
     }
-    return { ok: true, chiTieu, soNo, soNoQr };
+    return { ok: true, chiTieu, soNo, soNoQr, planner };
   }
 
   // Hỗ trợ file sao lưu lẻ cũ của Sổ chi tiêu
