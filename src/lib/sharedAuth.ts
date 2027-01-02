@@ -234,9 +234,13 @@ export function mapAuthError(error: unknown): string {
     'auth/invalid-email': 'Email không đúng định dạng.',
     'auth/weak-password': 'Mật khẩu quá yếu. Hãy dùng ít nhất 6 ký tự.',
     'auth/user-not-found': 'Không tìm thấy tài khoản này.',
-    'auth/wrong-password': 'Thông tin đăng nhập hoặc mật khẩu không đúng.',
-    'auth/invalid-credential': 'Thông tin đăng nhập hoặc mật khẩu không đúng.',
+    'auth/wrong-password':
+      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email, hãy đăng nhập bằng email.',
+    'auth/invalid-credential':
+      'Thông tin đăng nhập hoặc mật khẩu không đúng. Nếu tài khoản đã gắn email, hãy đăng nhập bằng email.',
     'auth/user-disabled': 'Tài khoản này đã bị vô hiệu hóa.',
+    'auth/user-token-expired':
+      'Phiên đăng nhập đã hết hạn hoặc tài khoản đã bị xóa trên Firebase. Vui lòng đăng nhập lại.',
     'auth/requires-recent-login': 'Phiên đăng nhập đã cũ. Hãy đăng xuất rồi đăng nhập lại.',
     'auth/expired-action-code': 'Liên kết xác thực đã hết hạn. Vui lòng gửi yêu cầu mới.',
     'auth/invalid-action-code': 'Liên kết xác thực không hợp lệ hoặc đã được sử dụng.',
@@ -306,20 +310,12 @@ export async function signInWithIdentifier(
     return toSharedUser(cred.user)!;
   }
 
-  // Hỗ trợ đăng nhập tương thích cho tài khoản cũ chưa gắn email
+  // Hỗ trợ đăng nhập tương thích cho tài khoản cũ chưa gắn email (gọi thẳng Auth, không phụ thuộc doc usernames)
   const username = normalizeUsername(identifier);
   if (!USERNAME_REGEX.test(username)) {
     throw {
       message: 'Nhập email hợp lệ hoặc tên đăng nhập cũ (3–20 ký tự, chữ không dấu, số, dấu _).',
     };
-  }
-
-  const db = fb.firestore();
-  const usernameDoc = await db.collection('usernames').doc(username).get();
-  if (!usernameDoc.exists) {
-    const err = new Error('ACCOUNT_NOT_FOUND') as Error & { code?: string };
-    err.code = 'app/account-not-found';
-    throw err;
   }
 
   const cred = await fb
@@ -354,6 +350,22 @@ export async function registerWithEmailAndUsername(
   }
 
   const fb = await ensureFirebase();
+
+  // Kiểm tra tên tài khoản TRƯỚC khi tạo Auth user để tránh đăng nhập thoáng qua hoặc bỏ lại tài khoản rác nếu trùng tên
+  try {
+    const existing = await fb.firestore().collection('usernames').doc(username).get();
+    if (existing.exists) {
+      const err = new Error('USERNAME_TAKEN') as Error & { code?: string };
+      err.code = 'app/username-taken';
+      throw err;
+    }
+  } catch (preCheckErr) {
+    if ((preCheckErr as { code?: string } | null)?.code === 'app/username-taken') {
+      throw preCheckErr;
+    }
+    // Bỏ qua lỗi đọc trước (VD rules chặt) để transaction bên dưới vẫn đảm bảo an toàn
+  }
+
   const auth = fb.auth();
   const credential = await auth.createUserWithEmailAndPassword(email, password);
   try {
@@ -486,8 +498,16 @@ export async function refreshCurrentSharedUser(): Promise<SharedUser | null> {
   if (!currentUser) return null;
   try {
     await currentUser.reload();
-  } catch {
-    // Ignore transient reload error
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code || '';
+    if (
+      code === 'auth/user-not-found' ||
+      code === 'auth/user-token-expired' ||
+      code === 'auth/user-disabled'
+    ) {
+      await fb.auth().signOut().catch(() => {});
+      return null;
+    }
   }
   return toSharedUser(fb.auth().currentUser);
 }
@@ -503,9 +523,6 @@ export async function changeSharedPassword(
   if (newPassword.length < 6) {
     throw { message: 'Mật khẩu mới cần có ít nhất 6 ký tự.' };
   }
-  if (newPassword === oldPassword) {
-    throw { message: 'Mật khẩu mới phải khác mật khẩu hiện tại.' };
-  }
   if (newPassword !== confirmPassword) {
     throw { message: 'Hai mật khẩu mới không khớp.' };
   }
@@ -516,8 +533,13 @@ export async function changeSharedPassword(
     throw { message: 'Bạn chưa đăng nhập.' };
   }
 
+  // Xác thực với Firebase trước để tránh báo nhầm "trùng mật khẩu" khi phiên đã cũ/bị xóa hoặc nhập sai mk cũ
   const cred = fb.auth.EmailAuthProvider.credential(currentUser.email, oldPassword);
   await currentUser.reauthenticateWithCredential(cred);
+
+  if (newPassword === oldPassword) {
+    throw { message: 'Mật khẩu mới phải khác mật khẩu hiện tại.' };
+  }
   await currentUser.updatePassword(newPassword);
 }
 

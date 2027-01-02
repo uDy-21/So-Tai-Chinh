@@ -365,19 +365,31 @@ export default function App() {
     if (!user) return;
     void refreshCurrentSharedUser()
       .then((updated) => {
+        if (!updated) {
+          setUser(null);
+          showToast(
+            'Tài khoản không còn tồn tại trên Firebase hoặc phiên đã hết hạn. Vui lòng đăng nhập lại.',
+            'err',
+          );
+          return;
+        }
         if (
-          updated &&
-          (updated.email !== user.email ||
-            updated.displayName !== user.displayName ||
-            updated.isLegacyEmail !== user.isLegacyEmail)
+          updated.email !== user.email ||
+          updated.displayName !== user.displayName ||
+          updated.isLegacyEmail !== user.isLegacyEmail
         ) {
           setUser(updated);
         }
       })
       .catch(() => {});
-  }, [user]);
+  }, [user, showToast]);
 
   const handleAuthenticated = useCallback(() => {
+    void refreshCurrentSharedUser()
+      .then((updated) => {
+        if (updated) setUser(updated);
+      })
+      .catch(() => {});
     reloadChiTieuModule();
     showToast('Đã đăng nhập tài khoản chung.', 'ok');
   }, [reloadChiTieuModule, showToast]);

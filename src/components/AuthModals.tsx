@@ -11,6 +11,7 @@ import {
   signInWithIdentifier,
   type SharedUser,
 } from '../lib/sharedAuth';
+import { PasswordInput } from './PasswordInput';
 
 export type AuthModalMode = 'login' | 'register' | 'forgot';
 
@@ -208,8 +209,7 @@ export function SharedAuthModal({
           )}
 
           {!isForgot && (
-            <input
-              type="password"
+            <PasswordInput
               autoComplete={isRegister ? 'new-password' : 'current-password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -219,8 +219,7 @@ export function SharedAuthModal({
           )}
 
           {isRegister && (
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
@@ -392,25 +391,22 @@ export function ChangePasswordModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <input
+          <PasswordInput
             ref={oldRef}
-            type="password"
             autoComplete="current-password"
             value={oldPw}
             onChange={(e) => setOldPw(e.target.value)}
             placeholder="Mật khẩu hiện tại"
             className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={newPw}
             onChange={(e) => setNewPw(e.target.value)}
             placeholder="Mật khẩu mới (ít nhất 6 ký tự)"
             className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="new-password"
             value={confirmPw}
             onChange={(e) => setConfirmPw(e.target.value)}
@@ -547,9 +543,8 @@ export function LinkEmailModal({ open, user, onClose }: LinkEmailModalProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <input
+          <PasswordInput
             ref={pwRef}
-            type="password"
             autoComplete="current-password"
             value={currentPw}
             onChange={(e) => setCurrentPw(e.target.value)}
@@ -718,17 +713,15 @@ export function ResetPasswordModal({
 
         {!checking && !codeError && !done && (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-            <input
+            <PasswordInput
               ref={pwRef}
-              type="password"
               autoComplete="new-password"
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
               placeholder="Mật khẩu mới (ít nhất 6 ký tự)"
               className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-soft)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
             />
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}

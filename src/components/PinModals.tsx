@@ -8,6 +8,7 @@ import {
   validatePinFormat,
 } from '../lib/accountPin';
 import { resolveAuthErrorMessage } from '../lib/sharedAuth';
+import { PasswordInput } from './PasswordInput';
 
 type ManagePinMode = 'create' | 'change' | 'reset' | 'disable';
 
@@ -326,9 +327,8 @@ export function ManagePinModal({
           )}
 
           {mode === 'reset' && (
-            <input
+            <PasswordInput
               ref={firstInputRef}
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -340,9 +340,8 @@ export function ManagePinModal({
 
           {mode === 'disable' &&
             (disableViaPassword ? (
-              <input
+              <PasswordInput
                 ref={firstInputRef}
-                type="password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
