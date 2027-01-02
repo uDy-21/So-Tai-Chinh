@@ -349,7 +349,7 @@ async function syncUsernameEmailMapping(
         lastSyncedUsernameEmail = syncKey;
         return;
       }
-      await ref.set({ username, uid: user.uid, email }, { merge: true });
+      await ref.set({ email }, { merge: true });
       lastSyncedUsernameEmail = syncKey;
       return;
     }
@@ -360,8 +360,8 @@ async function syncUsernameEmailMapping(
       createdAt: fb.firestore.FieldValue.serverTimestamp(),
     });
     lastSyncedUsernameEmail = syncKey;
-  } catch {
-    // Ignore if Firestore rules disallow updating usernames/{username}
+  } catch (err) {
+    console.warn('[auth] Không đồng bộ được email vào usernames/', username, err);
   }
 }
 
@@ -412,6 +412,7 @@ export async function signInWithIdentifier(
       throw { message: 'Email không đúng định dạng.' };
     }
     const cred = await fb.auth().signInWithEmailAndPassword(email, password);
+    await syncUsernameEmailMapping(fb, cred.user);
     return toSharedUser(cred.user)!;
   }
 
@@ -424,11 +425,20 @@ export async function signInWithIdentifier(
   }
 
   let mappedEmail: string | null = null;
+  let usernameDocExistsWithoutEmail = false;
   try {
     const docSnap = await fb.firestore().collection('usernames').doc(username).get();
-    const rawEmail = docSnap.exists ? docSnap.data()?.email : null;
-    if (typeof rawEmail === 'string' && EMAIL_REGEX.test(rawEmail) && !isLegacyAuthEmail(rawEmail)) {
-      mappedEmail = normalizeEmail(rawEmail);
+    if (docSnap.exists) {
+      const rawEmail = docSnap.data()?.email;
+      if (
+        typeof rawEmail === 'string' &&
+        EMAIL_REGEX.test(rawEmail) &&
+        !isLegacyAuthEmail(rawEmail)
+      ) {
+        mappedEmail = normalizeEmail(rawEmail);
+      } else {
+        usernameDocExistsWithoutEmail = true;
+      }
     }
   } catch {
     // Fallback to local cache or legacy domain if Firestore lookup fails
@@ -446,10 +456,25 @@ export async function signInWithIdentifier(
     }
   }
 
-  const cred = await fb
-    .auth()
-    .signInWithEmailAndPassword(usernameToInternalEmail(username), password);
-  return toSharedUser(cred.user)!;
+  try {
+    const cred = await fb
+      .auth()
+      .signInWithEmailAndPassword(usernameToInternalEmail(username), password);
+    return toSharedUser(cred.user)!;
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code || '';
+    if (
+      usernameDocExistsWithoutEmail &&
+      (code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found')
+    ) {
+      throw {
+        message: `Không đăng nhập được bằng "${username}". Hãy kiểm tra lại mật khẩu; nếu tài khoản này đã gắn email hoặc đã bị xóa trên Firebase, hãy kiểm tra trong Firebase Console.`,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function registerWithEmailAndUsername(
@@ -497,8 +522,8 @@ export async function registerWithEmailAndUsername(
   const auth = fb.auth();
   const credential = await auth.createUserWithEmailAndPassword(email, password);
   try {
-    await claimUsername(fb, username, credential.user.uid, email);
     await credential.user.updateProfile({ displayName: username });
+    await claimUsername(fb, username, credential.user.uid, email);
   } catch (claimErr) {
     try {
       await credential.user.delete();
