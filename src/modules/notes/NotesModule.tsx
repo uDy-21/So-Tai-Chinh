@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import type { PlannerData, PlannerNote, PlannerTask } from '../../lib/plannerSync';
+import type { PlannerData, PlannerNote } from '../../lib/plannerSync';
 import { NotesPane } from '../planner/NotesPane';
-import { getTodayISO, makeId } from '../planner/utils';
 import type { ModuleContext } from '../types';
 
 interface NotesModuleProps extends ModuleContext {
@@ -52,10 +51,6 @@ export function NotesModule({ isActive, data, onChangeData }: NotesModuleProps) 
     onChangeData((prev) => ({ ...prev, scratchpad: text }));
   };
 
-  const handleAddNote = (note: PlannerNote) => {
-    onChangeData((prev) => ({ ...prev, notes: [note, ...prev.notes] }));
-  };
-
   const handlePromoteScratchToNote = (note: PlannerNote) => {
     onChangeData((prev) => ({
       ...prev,
@@ -76,26 +71,6 @@ export function NotesModule({ isActive, data, onChangeData }: NotesModuleProps) 
     if (!target) return;
     showUndo(`Đã xóa ghi chú “${target.title || 'Không tiêu đề'}”`, data);
     onChangeData((prev) => ({ ...prev, notes: prev.notes.filter((n) => n.id !== noteId) }));
-  };
-
-  const handleConvertLineToTask = (lineText: string) => {
-    const clean = lineText.trim();
-    if (!clean) return;
-    const todayISO = getTodayISO();
-    const task: PlannerTask = {
-      id: makeId('t'),
-      title: clean,
-      date: todayISO,
-      time: '',
-      done: false,
-      priority: 'normal',
-      repeat: 'none',
-      category: 'Cá nhân',
-      note: '',
-      createdAt: Date.now(),
-    };
-    showUndo(`Đã thêm “${clean}” sang Lịch & Việc hôm nay`, data);
-    onChangeData((prev) => ({ ...prev, tasks: [task, ...prev.tasks] }));
   };
 
   const pinnedCount = data.notes.filter((n) => n.pinned).length;
@@ -125,11 +100,9 @@ export function NotesModule({ isActive, data, onChangeData }: NotesModuleProps) 
           scratchpad={data.scratchpad}
           notes={data.notes}
           onScratchpadChange={handleScratchpadChange}
-          onAddNote={handleAddNote}
           onPromoteScratchToNote={handlePromoteScratchToNote}
           onUpdateNote={handleUpdateNote}
           onDeleteNote={handleDeleteNote}
-          onConvertLineToTask={handleConvertLineToTask}
         />
       </div>
 

@@ -46,11 +46,14 @@ export interface PlannerEvent {
   createdAt: number;
 }
 
+export type NoteColor = 'default' | 'green' | 'blue' | 'amber' | 'rose' | 'violet';
+
 export interface PlannerNote {
   id: string;
   title: string;
   body: string;
   pinned: boolean;
+  color?: NoteColor;
   updatedAt: number;
 }
 
@@ -69,6 +72,7 @@ interface RemotePlannerDoc extends PlannerData {
 const VALID_PRIORITIES = new Set<TaskPriority>(['low', 'normal', 'high']);
 const VALID_REPEATS = new Set<TaskRepeat>(['none', 'daily', 'weekly', 'monthly']);
 const VALID_CATEGORIES = new Set<TaskCategory>(['Cá nhân', 'Công việc', 'Tài chính', 'Khác']);
+const VALID_NOTE_COLORS = new Set<NoteColor>(['default', 'green', 'blue', 'amber', 'rose', 'violet']);
 
 export function emptyPlannerData(): PlannerData {
   return {
@@ -125,11 +129,13 @@ function normalizeNote(raw: unknown): PlannerNote | null {
   const body = typeof o.body === 'string' ? o.body : '';
   const id = typeof o.id === 'string' && o.id ? o.id : `n_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   if (!o.id && !title.trim() && !body.trim()) return null;
+  const color = VALID_NOTE_COLORS.has(o.color as NoteColor) ? (o.color as NoteColor) : 'default';
   return {
     id,
     title,
     body,
     pinned: Boolean(o.pinned),
+    ...(color !== 'default' ? { color } : {}),
     updatedAt: typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? o.updatedAt : Date.now(),
   };
 }
